@@ -1,0 +1,67 @@
+# Plex Mediathek für IP-Symcon
+
+Die Bibliotheken eines **Plex Media Servers** (NAS, PC, Docker) mit Covern in der Kachel-Visualisierung durchsuchen und einen Film oder
+eine Serienfolge mit einem Fingertipp **am Fernseher abspielen** – auf jedem Plex-Player (LG, Samsung, Sony, Fire TV, Apple TV, Shield …).
+Ist der Fernseher aus, schaltet das Modul ihn vorher ein und startet die Plex-App. **English:** [README.md](README.md)
+
+![Mediathek](docs/mediathek.png)
+
+![Detailansicht](docs/detail.png)
+
+## Funktionen
+
+* Titelzeile „Mediathek auf *Server* mit *Fernseher*“ (Namen aus Plex oder frei wählbar)
+* Bibliotheken als Gruppen und Kategorien (z. B. „Filme Kinder“ → **Filme › Kinder**), Reihenfolge und Anzeige je Bibliothek einstellbar
+* Cover-Raster mit Suche, Sortierung (A–Z, neueste, Jahr, Bewertung), Filter „Ungesehen“, Häkchen für Gesehenes und Fortschrittsbalken
+* Großes **Detailfenster** mit Hintergrundbild, Inhalt, FSK, Laufzeit, Bewertung, Auflösung, Ton, Genre, Regie und Darsteller;
+  „Am TV abspielen“ bzw. „Fortsetzen“ / „Von Anfang“
+* **Serien**: Staffeln und Folgen, „Weiterschauen“ mit der nächsten Folge
+* **PIN-Schutz**: einzelne Bibliotheken (z. B. „Erwachsene“) nur mit 4-stelliger PIN; geprüft auf dem Server (Liste, Folgen und Abspielen),
+  Freigabe für einstellbare Stunden, nach 5 Fehlversuchen 5 Minuten gesperrt
+  
+  ![PIN](docs/pin.png)
+* **Einschalten** des Fernsehers wählbar: LG-webOS-Modul (einschalten + Plex-App starten), beliebige Schalt-Variable oder eigenes Skript
+* Fußleiste mit Status („TV wird eingeschaltet …“, „Läuft am TV: …“) und Pause / Play / Stopp
+* Cover werden lokal zwischengespeichert und jede Nacht ergänzt – die Kachel lädt sofort
+* Optional zusätzliche HTML-Box-Variable für das WebFront
+
+## Voraussetzungen
+
+* IP-Symcon ab 8.1 (Kachel-Visualisierung)
+* Plex Media Server im lokalen Netz und ein **Plex-Token**
+* Ein Plex-Player, der Fernsteuerung erlaubt (Plex-App auf Smart-TV oder Streaming-Box, angemeldet mit demselben Plex-Konto)
+
+## Einrichtung
+
+1. Modul über den Module Store installieren, Instanz **Plex Mediathek** anlegen.
+2. Server-Adresse (z. B. `http://192.168.1.10:32400`) und **Plex-Token** eintragen, übernehmen, Formular neu öffnen.
+   Token: Plex Web › beliebiger Titel › ⋯ › Medien-Info › XML anzeigen – der Wert von `X-Plex-Token` in der Adresse.
+3. **Player** auswählen und unter „TV einschalten“ festlegen, wie der Fernseher eingeschaltet wird
+   (bei LG webOS: Gerät wählen, App-ID von Plex ist `cdp-30`).
+4. Optional unter „Bibliotheken und PIN“ Reihenfolge, Anzeige und „PIN nötig“ setzen und eine 4-stellige PIN eintragen.
+5. „Verbindung testen“ und die Instanz als Kachel in die Kachel-Visualisierung legen.
+
+Die Seite ist auch direkt im Browser erreichbar: `http://<symcon>:3777/hook/plexmediathek`.
+
+Skripte zum Einschalten bzw. App-Starten bekommen `$_IPS['ACTION']` (`PowerOn` / `StartPlex`) und `$_IPS['INSTANCE']`.
+
+## PHP-Funktionen
+
+| Funktion | Beschreibung |
+|---|---|
+| `PLEXMT_Play(int $id, string $RatingKey, bool $Resume)` | Titel (Plex-Rating-Key) am Player abspielen, vorher ggf. TV einschalten |
+| `PLEXMT_Command(int $id, string $Command)` | `play`, `pause`, `stop`, `skipNext`, `skipPrevious`, `stepForward`, `stepBack` |
+| `PLEXMT_PreloadCovers(int $id)` | Alle fehlenden Cover in den Zwischenspeicher laden |
+| `PLEXMT_TestConnection(int $id)` | Server und Player prüfen |
+
+## Spenden
+
+Falls dir das Modul gefällt und du dich bedanken möchtest, freue ich mich über eine kleine Spende – völlig freiwillig, ohne Anspruch auf Gegenleistung oder Support.
+
+[☕ Spenden via PayPal](https://www.paypal.com/donate/?hosted_button_id=ZKZCWLUTWKTCQ)
+
+## Lizenz
+
+Kostenlos für die private, nicht kommerzielle Nutzung: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (Namensnennung, nicht kommerziell, Weitergabe unter gleichen Bedingungen). Gewerbliche Nutzung nur nach Absprache.
+
+Plex ist eine Marke von Plex, Inc. Dieses Modul ist kein offizielles Produkt von Plex.
