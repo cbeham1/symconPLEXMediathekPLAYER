@@ -1,0 +1,16 @@
+{
+    "id": "{862943DE-85DA-436D-BC3A-7375A11D41EA}",
+    "name": "Plex Mediathek",
+    "type": 3,
+    "vendor": "Plex",
+    "aliases": [
+        "Plex Media Library",
+        "Plex Mediathek",
+        "Plex Remote Library"
+    ],
+    "url": "https://github.com/cbeham1/SymconPlexMediathek/blob/main/PlexMediathek/README.md",
+    "parentRequirements": [],
+    "childRequirements": [],
+    "implemented": [],
+    "prefix": "PLEXMT"
+}

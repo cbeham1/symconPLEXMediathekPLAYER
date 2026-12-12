@@ -1,0 +1,12 @@
+{
+    "id": "{D1C148C1-866E-4EE4-A8C6-A0661B86E707}",
+    "author": "Christian Castillo-Beham",
+    "name": "Plex Mediathek",
+    "url": "https://github.com/cbeham1/SymconPlexMediathek",
+    "compatibility": {
+        "version": "8.1"
+    },
+    "version": "1.0",
+    "build": 1,
+    "date": 0
+}

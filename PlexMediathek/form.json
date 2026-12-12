@@ -1,0 +1,197 @@
+{
+    "elements": [
+        {
+            "type": "Label",
+            "caption": "Plex Media Server"
+        },
+        {
+            "type": "ValidationTextBox",
+            "name": "ServerURL",
+            "caption": "Server address (e.g. http://192.168.1.10:32400)",
+            "width": "400px"
+        },
+        {
+            "type": "PasswordTextBox",
+            "name": "Token",
+            "caption": "Plex token"
+        },
+        {
+            "type": "Label",
+            "caption": "Plex token: Plex Web › any title › ⋯ › Get Info › View XML – the value of X-Plex-Token in the address."
+        },
+        {
+            "type": "Select",
+            "name": "PlayerID",
+            "caption": "Player (TV / box with Plex app)",
+            "width": "400px",
+            "options": []
+        },
+        {
+            "type": "Label",
+            "caption": "The list shows the players of the Plex account. Save the token first, then reopen this form."
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Switching on the TV",
+            "items": [
+                {
+                    "type": "Select",
+                    "name": "PowerMode",
+                    "caption": "Switch on with",
+                    "onChange": "IPS_RequestAction($id, 'PowerModeChanged', $PowerMode);",
+                    "options": [
+                        { "caption": "Not at all (player is always ready)", "value": 0 },
+                        { "caption": "LG webOS module (switch on + start Plex app)", "value": 1 },
+                        { "caption": "Switch variable (RequestAction true)", "value": 2 },
+                        { "caption": "Script", "value": 3 }
+                    ]
+                },
+                {
+                    "type": "SelectInstance",
+                    "name": "WebOSInstance",
+                    "caption": "LG webOS device"
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "PlexAppID",
+                    "caption": "webOS app ID of Plex"
+                },
+                {
+                    "type": "SelectVariable",
+                    "name": "PowerVariable",
+                    "caption": "Power variable (Boolean, on = true)"
+                },
+                {
+                    "type": "SelectScript",
+                    "name": "PowerScript",
+                    "caption": "Script for switching on ($_IPS['ACTION'] = 'PowerOn')"
+                },
+                {
+                    "type": "SelectScript",
+                    "name": "AppScript",
+                    "caption": "Script for starting the Plex app (optional, $_IPS['ACTION'] = 'StartPlex')"
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "WaitTime",
+                    "caption": "Wait for the TV at most",
+                    "suffix": "s",
+                    "minimum": 10,
+                    "maximum": 180
+                },
+                {
+                    "type": "Label",
+                    "caption": "With LG webOS the power variable of the device is found automatically."
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Libraries and PIN",
+            "items": [
+                {
+                    "type": "List",
+                    "name": "Libraries",
+                    "caption": "Libraries",
+                    "rowCount": 10,
+                    "add": false,
+                    "delete": false,
+                    "columns": [
+                        { "caption": "Key", "name": "key", "width": "70px", "save": true },
+                        { "caption": "Library", "name": "title", "width": "auto", "save": true },
+                        { "caption": "Order", "name": "order", "width": "100px", "edit": { "type": "NumberSpinner" } },
+                        { "caption": "Show", "name": "show", "width": "90px", "edit": { "type": "CheckBox" } },
+                        { "caption": "PIN required", "name": "locked", "width": "120px", "edit": { "type": "CheckBox" } }
+                    ],
+                    "values": []
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "PIN",
+                    "caption": "PIN (exactly 4 digits)",
+                    "validate": "^([0-9]{4})?$"
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "PinValidity",
+                    "caption": "Unlocked for",
+                    "suffix": "h",
+                    "minimum": 1,
+                    "maximum": 24
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "GroupLibraries",
+                    "caption": "Group libraries by the first word (e.g. „Movies Kids“ → Movies › Kids)"
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Display",
+            "items": [
+                {
+                    "type": "ValidationTextBox",
+                    "name": "ServerTitle",
+                    "caption": "Name of the server in the title (empty = from Plex)"
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "PlayerTitle",
+                    "caption": "Name of the TV in the title (empty = from Plex)"
+                },
+                {
+                    "type": "Select",
+                    "name": "DefaultSort",
+                    "caption": "Default sorting",
+                    "options": [
+                        { "caption": "A – Z", "value": "t" },
+                        { "caption": "Newest", "value": "a" },
+                        { "caption": "Year", "value": "y" },
+                        { "caption": "Rating", "value": "r" }
+                    ]
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "HookPath",
+                    "caption": "WebHook"
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "CoverHour",
+                    "caption": "Load new covers daily at (hour, :15)",
+                    "minimum": -1,
+                    "maximum": 23
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "HTMLBox",
+                    "caption": "Additional HTML box variable (WebFront / other pages)"
+                },
+                {
+                    "type": "Label",
+                    "name": "PageLink",
+                    "caption": ""
+                }
+            ]
+        }
+    ],
+    "actions": [
+        {
+            "type": "Button",
+            "caption": "Test connection",
+            "onClick": "echo PLEXMT_TestConnection($id);"
+        },
+        {
+            "type": "Button",
+            "caption": "Load all covers now",
+            "onClick": "PLEXMT_PreloadCoversAsync($id); echo 'OK';"
+        }
+    ],
+    "status": [
+        { "code": 104, "icon": "inactive", "caption": "Please enter server address and Plex token." },
+        { "code": 201, "icon": "error", "caption": "Please select a player." },
+        { "code": 202, "icon": "error", "caption": "The PIN must have exactly 4 digits." },
+        { "code": 203, "icon": "error", "caption": "Libraries are marked „PIN required“ but no PIN is set – they stay locked." }
+    ]
+}

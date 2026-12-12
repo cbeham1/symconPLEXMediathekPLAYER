@@ -1,0 +1,873 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Plex Mediathek
+ *
+ * Browse the libraries of a Plex Media Server (covers, search, series/episodes) in the Symcon visualization
+ * and play a title on any Plex player (smart TV, streaming box). Optionally switches the TV on first
+ * (LG webOS module, a switch variable or a script) and starts the Plex app.
+ *
+ * Page and data are served by a WebHook; the tile only contains an iframe.
+ */
+class PlexMediathek extends IPSModuleStrict
+{
+    private const LIST_MAX_AGE = 600;      // s
+    private const SECTIONS_MAX_AGE = 3600; // s
+    private const COMMANDS = ['play', 'pause', 'stop', 'skipNext', 'skipPrevious', 'stepForward', 'stepBack'];
+
+    public function Create(): void
+    {
+        parent::Create();
+
+        // Plex
+        $this->RegisterPropertyString('ServerURL', 'http://127.0.0.1:32400');
+        $this->RegisterPropertyString('Token', '');
+        $this->RegisterPropertyString('PlayerID', '');
+        $this->RegisterPropertyString('ServerTitle', '');
+        $this->RegisterPropertyString('PlayerTitle', '');
+        // Switching on
+        $this->RegisterPropertyInteger('PowerMode', 0);       // 0 none, 1 LG webOS, 2 switch variable, 3 script
+        $this->RegisterPropertyInteger('WebOSInstance', 0);
+        $this->RegisterPropertyString('PlexAppID', 'cdp-30');
+        $this->RegisterPropertyInteger('PowerVariable', 0);
+        $this->RegisterPropertyInteger('PowerScript', 0);
+        $this->RegisterPropertyInteger('AppScript', 0);
+        $this->RegisterPropertyInteger('WaitTime', 45);
+        // Libraries
+        $this->RegisterPropertyString('Libraries', '[]');
+        $this->RegisterPropertyString('PIN', '');
+        $this->RegisterPropertyInteger('PinValidity', 3);
+        $this->RegisterPropertyBoolean('GroupLibraries', true);
+        // Display
+        $this->RegisterPropertyString('HookPath', '/hook/plexmediathek');
+        $this->RegisterPropertyString('DefaultSort', 't');
+        $this->RegisterPropertyInteger('CoverHour', 4);
+        $this->RegisterPropertyBoolean('HTMLBox', false);
+
+        $this->RegisterAttributeString('Sections', '');
+        $this->RegisterAttributeString('ServerInfo', '');
+        $this->RegisterAttributeString('State', '{}');
+        $this->RegisterAttributeString('Pins', '{}');
+        $this->RegisterAttributeString('RegisteredHook', '');
+
+        $this->RegisterTimer('Covers', 0, 'PLEXMT_PreloadCovers($_IPS[\'TARGET\']);');
+        $this->SetVisualizationType(1);
+    }
+
+    public function ApplyChanges(): void
+    {
+        parent::ApplyChanges();
+
+        $this->RegisterVariableString('Status', $this->Translate('Status'), '', 1);
+        $this->MaintainVariable('Library', $this->Translate('Library'), VARIABLETYPE_STRING, '~HTMLBox', 2,
+            $this->ReadPropertyBoolean('HTMLBox'));
+        if ($this->ReadPropertyBoolean('HTMLBox')) {
+            $html = $this->Frame();
+            if ($this->GetValue('Library') !== $html) {
+                $this->SetValue('Library', $html);
+            }
+        }
+        $this->WriteAttributeString('Sections', '');
+        $this->WriteAttributeString('ServerInfo', '');
+
+        $this->RegisterMessage(0, IPS_KERNELSTARTED);
+        if (IPS_GetKernelRunlevel() === KR_READY) {
+            $this->UpdateHook();
+            $this->ScheduleCovers();
+        }
+
+        $pin = $this->ReadPropertyString('PIN');
+        if ($this->ReadPropertyString('Token') === '' || $this->ReadPropertyString('ServerURL') === '') {
+            $this->SetStatus(104);
+        } elseif ($pin !== '' && !preg_match('/^\d{4}$/', $pin)) {
+            $this->SetStatus(202);
+        } elseif ($pin === '' && preg_match('/"locked"\s*:\s*true/', $this->ReadPropertyString('Libraries'))) {
+            $this->SetStatus(203);
+        } elseif ($this->ReadPropertyString('PlayerID') === '') {
+            $this->SetStatus(201);
+        } else {
+            $this->SetStatus(102);
+        }
+    }
+
+    public function MessageSink(int $TimeStamp, int $SenderID, int $Message, array $Data): void
+    {
+        if ($Message === IPS_KERNELSTARTED) {
+            $this->UpdateHook();
+            $this->ScheduleCovers();
+        }
+    }
+
+    public function GetVisualizationTile(): string
+    {
+        return '<!DOCTYPE html><html><head><style>html,body{margin:0;height:100%;background:transparent}</style></head><body>'
+            . $this->Frame() . '</body></html>';
+    }
+
+    public function RequestAction(string $Ident, mixed $Value): void
+    {
+        switch ($Ident) {
+            case 'PowerModeChanged':
+                $mode = (int)$Value;
+                $this->UpdateFormField('WebOSInstance', 'visible', $mode === 1);
+                $this->UpdateFormField('PlexAppID', 'visible', $mode === 1);
+                $this->UpdateFormField('PowerScript', 'visible', $mode === 3);
+                $this->UpdateFormField('AppScript', 'visible', $mode !== 1);
+                return;
+            case 'PlayAsync':
+                $d = json_decode((string)$Value, true);
+                $this->Play((string)($d['k'] ?? ''), (bool)($d['f'] ?? false));
+                return;
+        }
+        throw new Exception('Invalid Ident');
+    }
+
+    public function GetConfigurationForm(): string
+    {
+        $form = json_decode((string)file_get_contents(__DIR__ . '/form.json'), true);
+        $mode = $this->ReadPropertyInteger('PowerMode');
+        $players = [['caption' => $this->Translate('- please select -'), 'value' => '']];
+        $current = $this->ReadPropertyString('PlayerID');
+        $found = false;
+        foreach ($this->FindPlayers() as $id => $name) {
+            $players[] = ['caption' => $name, 'value' => $id];
+            $found = $found || $id === $current;
+        }
+        if ($current !== '' && !$found) {
+            $players[] = ['caption' => $current . ' (' . $this->Translate('not found') . ')', 'value' => $current];
+        }
+        $libraries = [];
+        foreach ($this->Sections(true) as $s) {
+            $libraries[] = ['key' => $s['k'], 'title' => $s['titel'], 'order' => $s['pos'], 'show' => $s['show'], 'locked' => $s['lock']];
+        }
+        $walk = function (array &$elements) use (&$walk, $mode, $players, $libraries): void {
+            foreach ($elements as &$e) {
+                $name = $e['name'] ?? '';
+                if ($name === 'PlayerID') {
+                    $e['options'] = $players;
+                } elseif ($name === 'Libraries') {
+                    $e['values'] = $libraries;
+                } elseif ($name === 'WebOSInstance' || $name === 'PlexAppID') {
+                    $e['visible'] = $mode === 1;
+                } elseif ($name === 'PowerScript') {
+                    $e['visible'] = $mode === 3;
+                } elseif ($name === 'AppScript') {
+                    $e['visible'] = $mode !== 1;
+                } elseif ($name === 'PageLink') {
+                    $e['caption'] = $this->Translate('Page') . ': http://<symcon>:3777' . $this->HookPath();
+                }
+                if (isset($e['items'])) {
+                    $walk($e['items']);
+                }
+            }
+        };
+        $walk($form['elements']);
+        return (string)json_encode($form);
+    }
+
+    /** Checks server and player; returns a readable result (form button). */
+    public function TestConnection(): string
+    {
+        $mc = $this->PlexJson('/');
+        if ($mc === null) {
+            return $this->Translate('Plex Media Server not reachable or token wrong.');
+        }
+        $lines = [sprintf($this->Translate('Server: %s (version %s)'), $mc['friendlyName'] ?? '?', $mc['version'] ?? '?')];
+        foreach ($this->Sections(true) as $s) {
+            $lines[] = '  ' . $s['titel'] . ($s['lock'] ? ' 🔒' : '') . ($s['show'] ? '' : ' (' . $this->Translate('hidden') . ')');
+        }
+        $lines[] = $this->PlayerReady()
+            ? $this->Translate('Player is ready (Plex app open).')
+            : $this->Translate('Player not connected right now (TV off or Plex app closed) – will be switched on when playing.');
+        $lines[] = $this->Translate('Page') . ': http://<symcon>:3777' . $this->HookPath();
+        return implode("\n", $lines);
+    }
+
+    /** Plays a title (rating key) on the player; switches the TV on and starts the Plex app if necessary. */
+    public function Play(string $RatingKey, bool $Resume): bool
+    {
+        $RatingKey = preg_replace('/\D/', '', $RatingKey);
+        if ($RatingKey === '' || !IPS_SemaphoreEnter('PLEXMT_Play_' . $this->InstanceID, 0)) {
+            return false;
+        }
+        try {
+            $mc = $this->PlexJson('/library/metadata/' . $RatingKey);
+            $m = $mc['Metadata'][0] ?? null;
+            if ($m === null) {
+                $this->State($this->Translate('Title not found'), false);
+                return false;
+            }
+            $name = (string)$m['title'];
+            if (($m['type'] ?? '') === 'episode') {
+                $name = $m['grandparentTitle'] . ' – S' . (int)$m['parentIndex'] . 'E' . (int)$m['index'] . ' ' . $m['title'];
+            }
+            $offset = $Resume ? (int)($m['viewOffset'] ?? 0) : 0;
+
+            if (!$this->PlayerReady()) {
+                $this->SwitchOn($name);
+            }
+            $server = $this->ServerInfo();
+            $uri = 'server://' . $server['id'] . '/com.plexapp.plugins.library/library/metadata/' . $RatingKey;
+            [$c, $b] = $this->Plex('/playQueues?type=video&shuffle=0&repeat=0&continuous=1&includeChapters=1&uri=' . rawurlencode($uri), 'POST');
+            $queue = (int)(json_decode($b, true)['MediaContainer']['playQueueID'] ?? 0);
+            if ($c !== 200 || $queue === 0) {
+                $this->State(sprintf($this->Translate('Plex play queue failed (HTTP %d)'), $c), false);
+                return false;
+            }
+            $this->State(sprintf($this->Translate('Starting on TV: %s'), $name), true);
+            $url = parse_url($this->ReadPropertyString('ServerURL'));
+            $last = '';
+            for ($try = 1; $try <= 15; $try++) {
+                $q = http_build_query([
+                    'key'               => '/library/metadata/' . $RatingKey,
+                    'offset'            => $offset,
+                    'type'              => 'video',
+                    'machineIdentifier' => $server['id'],
+                    'address'           => $url['host'] ?? '127.0.0.1',
+                    'port'              => $url['port'] ?? 32400,
+                    'protocol'          => $url['scheme'] ?? 'http',
+                    'token'             => $this->ReadPropertyString('Token'),
+                    'containerKey'      => '/playQueues/' . $queue . '?own=1&window=200',
+                    'commandID'         => $try,
+                ]);
+                [$c, $b] = $this->Plex('/player/playback/playMedia?' . $q, 'GET', true, 10);
+                if ($c === 200) {
+                    $this->State(sprintf($this->Translate('Playing on TV: %s'), $name), false);
+                    $this->SendDebug('Play', "$name (attempt $try)", 0);
+                    return true;
+                }
+                $last = "HTTP $c " . substr(strip_tags($b), 0, 120);
+                sleep(3);
+            }
+            $this->State($this->Translate('Player not reachable – is the Plex app open?'), false);
+            $this->LogMessage('playMedia failed: ' . $last, KL_WARNING);
+            return false;
+        } finally {
+            IPS_SemaphoreLeave('PLEXMT_Play_' . $this->InstanceID);
+        }
+    }
+
+    /** Remote control command to the player: play, pause, stop, skipNext, skipPrevious, stepForward, stepBack. */
+    public function Command(string $Command): bool
+    {
+        if (!in_array($Command, self::COMMANDS, true)) {
+            return false;
+        }
+        [$c] = $this->Plex('/player/playback/' . $Command . '?type=video&commandID=' . time(), 'GET', true);
+        return $c === 200;
+    }
+
+    /** Downloads all missing covers into the cache and removes outdated ones. */
+    public function PreloadCovers(): string
+    {
+        $this->ScheduleCovers();
+        if (!IPS_SemaphoreEnter('PLEXMT_Covers_' . $this->InstanceID, 0)) {
+            return $this->Translate('already running');
+        }
+        try {
+            $wanted = [];
+            $new = 0;
+            $errors = 0;
+            foreach ($this->Sections() as $s) {
+                @unlink($this->Dir() . 'list_' . $s['k'] . '.json');
+                foreach ($this->Items($s['k']) as $e) {
+                    if ($e['th'] === '') {
+                        continue;
+                    }
+                    $file = 'c_' . md5($e['th']) . '.jpg';
+                    $wanted[$file] = true;
+                    if (!is_file($this->Dir() . $file)) {
+                        $this->Cover($e['th'], false) !== '' ? $new++ : $errors++;
+                        usleep(100000);
+                    }
+                }
+            }
+            $removed = 0;
+            foreach (glob($this->Dir() . 'c_*.jpg') ?: [] as $f) {
+                if (!isset($wanted[basename($f)])) {
+                    @unlink($f);
+                    $removed++;
+                }
+            }
+            foreach (glob($this->Dir() . 'g_*.jpg') ?: [] as $f) {
+                if (time() - filemtime($f) > 60 * 86400) {
+                    @unlink($f);
+                    $removed++;
+                }
+            }
+            $text = sprintf($this->Translate('%d covers, %d new, %d removed'), count($wanted), $new, $removed)
+                . ($errors ? sprintf($this->Translate(', %d errors'), $errors) : '');
+            $this->SendDebug('Covers', $text, 0);
+            return $text;
+        } finally {
+            IPS_SemaphoreLeave('PLEXMT_Covers_' . $this->InstanceID);
+        }
+    }
+
+    /** Starts PreloadCovers in the background (form button). */
+    public function PreloadCoversAsync(): void
+    {
+        IPS_RunScriptText('PLEXMT_PreloadCovers(' . $this->InstanceID . ');');
+    }
+
+    // ------------------------------------------------------------------ WebHook
+
+    protected function ProcessHookData(): void
+    {
+        $a = (string)($_GET['a'] ?? '');
+        $k = preg_replace('/\D/', '', (string)($_GET['k'] ?? ''));
+        if ($a === 'img') {
+            $file = $this->Cover((string)($_GET['p'] ?? ''), ($_GET['g'] ?? '') === '1');
+            if ($file === '') {
+                http_response_code(404);
+                return;
+            }
+            header('Content-Type: image/jpeg');
+            header('Cache-Control: public, max-age=31536000, immutable');
+            echo file_get_contents($file);
+            return;
+        }
+        if ($a === '') {
+            header('Content-Type: text/html; charset=utf-8');
+            echo $this->Page();
+            return;
+        }
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        switch ($a) {
+            case 'pin':
+                echo json_encode($this->CheckPin((string)($_GET['c'] ?? '')), JSON_UNESCAPED_UNICODE);
+                return;
+            case 'list':
+                if (!$this->Visible($k) || ($this->Locked($k) && !$this->Unlocked())) {
+                    echo '{"locked":true}';
+                    return;
+                }
+                echo json_encode($this->Items($k), JSON_UNESCAPED_UNICODE);
+                return;
+            case 'episodes':
+                $mc = $this->PlexJson('/library/metadata/' . $k . '/allLeaves');
+                if ($this->Locked((string)($mc['librarySectionID'] ?? '')) && !$this->Unlocked()) {
+                    echo '{"locked":true}';
+                    return;
+                }
+                echo json_encode(array_map([$this, 'Entry'], $mc['Metadata'] ?? []), JSON_UNESCAPED_UNICODE);
+                return;
+            case 'info':
+                $mc = $this->PlexJson('/library/metadata/' . $k);
+                $m = $mc['Metadata'][0] ?? null;
+                if ($m === null || ($this->Locked((string)($mc['librarySectionID'] ?? ($m['librarySectionID'] ?? ''))) && !$this->Unlocked())) {
+                    echo '{}';
+                    return;
+                }
+                $tags = static fn(string $f, int $n) => array_slice(array_map(static fn($x) => (string)$x['tag'], $m[$f] ?? []), 0, $n);
+                $media = $m['Media'][0] ?? [];
+                echo json_encode([
+                    'genre' => $tags('Genre', 4), 'director' => $tags('Director', 2), 'cast' => $tags('Role', 6),
+                    'tagline' => (string)($m['tagline'] ?? ''), 'res' => (string)($media['videoResolution'] ?? ''),
+                    'audio' => (string)($media['audioCodec'] ?? ''), 'ch' => (int)($media['audioChannels'] ?? 0),
+                ], JSON_UNESCAPED_UNICODE);
+                return;
+            case 'play':
+                $mc = $k === '' ? null : $this->PlexJson('/library/metadata/' . $k);
+                $sec = (string)($mc['librarySectionID'] ?? ($mc['Metadata'][0]['librarySectionID'] ?? ''));
+                if ($mc === null || ($this->Locked($sec) && !$this->Unlocked())) {
+                    echo '{"ok":false,"locked":true}';
+                    return;
+                }
+                $this->State($this->Translate('Preparing …'), true);
+                IPS_RunScriptText('IPS_RequestAction(' . $this->InstanceID . ', "PlayAsync", '
+                    . var_export(json_encode(['k' => $k, 'f' => ($_GET['f'] ?? '0') === '1']), true) . ');');
+                echo '{"ok":true}';
+                return;
+            case 'cmd':
+                echo json_encode(['ok' => $this->Command((string)($_GET['c'] ?? ''))]);
+                return;
+            case 'status':
+                $s = json_decode($this->ReadAttributeString('State'), true) ?: [];
+                $s += ['text' => '', 'busy' => false];
+                $s['tv'] = $this->PowerState();
+                echo json_encode($s, JSON_UNESCAPED_UNICODE);
+                return;
+        }
+        echo '{"ok":false}';
+    }
+
+    // ------------------------------------------------------------------ Plex
+
+    /** @return array{0:int,1:string} HTTP code and body */
+    private function Plex(string $path, string $method = 'GET', bool $toPlayer = false, int $timeout = 8): array
+    {
+        $h = "Accept: application/json\r\nX-Plex-Token: " . $this->ReadPropertyString('Token') . "\r\n"
+            . 'X-Plex-Client-Identifier: symcon-plexmediathek-' . $this->InstanceID . "\r\n"
+            . "X-Plex-Product: Symcon Plex Mediathek\r\nX-Plex-Device-Name: Symcon\r\nX-Plex-Platform: Linux\r\nX-Plex-Version: 1.0\r\n";
+        if ($toPlayer) {
+            $h .= 'X-Plex-Target-Client-Identifier: ' . $this->ReadPropertyString('PlayerID') . "\r\n";
+        }
+        $ctx = stream_context_create([
+            'http' => ['method' => $method, 'header' => $h, 'timeout' => $timeout, 'ignore_errors' => true, 'content' => ''],
+            'ssl'  => ['verify_peer' => false, 'verify_peer_name' => false],
+        ]);
+        $base = rtrim($this->ReadPropertyString('ServerURL'), '/');
+        $body = @file_get_contents($base . $path, false, $ctx);
+        $code = 0;
+        foreach ($http_response_header ?? [] as $line) {
+            if (preg_match('#^HTTP/\S+\s+(\d+)#', $line, $m)) {
+                $code = (int)$m[1];
+            }
+        }
+        if ($code !== 200) {
+            $this->SendDebug('Plex', "$method $path -> $code", 0);
+        }
+        return [$code, $body === false ? '' : $body];
+    }
+
+    private function PlexJson(string $path): ?array
+    {
+        if ($this->ReadPropertyString('Token') === '') {
+            return null;
+        }
+        [$code, $body] = $this->Plex($path);
+        if ($code !== 200) {
+            return null;
+        }
+        $d = json_decode($body, true);
+        return is_array($d) ? ($d['MediaContainer'] ?? null) : null;
+    }
+
+    /** @return array{id:string,name:string} */
+    private function ServerInfo(): array
+    {
+        $info = json_decode($this->ReadAttributeString('ServerInfo'), true);
+        if (is_array($info) && ($info['id'] ?? '') !== '') {
+            return $info;
+        }
+        $mc = $this->PlexJson('/');
+        $info = ['id' => (string)($mc['machineIdentifier'] ?? ''), 'name' => (string)($mc['friendlyName'] ?? 'Plex')];
+        if ($info['id'] !== '') {
+            $this->WriteAttributeString('ServerInfo', (string)json_encode($info));
+        }
+        return $info;
+    }
+
+    /** Players of the account (plex.tv) and players connected to the server. @return array<string,string> id => name */
+    private function FindPlayers(): array
+    {
+        $players = [];
+        $token = $this->ReadPropertyString('Token');
+        if ($token === '') {
+            return $players;
+        }
+        $ctx = stream_context_create(['http' => ['timeout' => 6, 'ignore_errors' => true, 'header' =>
+            "Accept: application/json\r\nX-Plex-Token: $token\r\nX-Plex-Client-Identifier: symcon-plexmediathek-" . $this->InstanceID . "\r\n"]]);
+        $res = json_decode((string)@file_get_contents('https://plex.tv/api/v2/resources?includePresence=1', false, $ctx), true);
+        foreach (is_array($res) ? $res : [] as $r) {
+            if (is_array($r) && str_contains((string)($r['provides'] ?? ''), 'player')) {
+                $players[(string)$r['clientIdentifier']] = $r['name'] . ' – ' . ($r['product'] ?? '');
+            }
+        }
+        foreach ($this->PlexJson('/clients')['Server'] ?? [] as $c) {
+            $players[(string)$c['machineIdentifier']] ??= $c['name'] . ' – ' . ($c['product'] ?? '');
+        }
+        return $players;
+    }
+
+    private function PlayerName(): string
+    {
+        $t = trim($this->ReadPropertyString('PlayerTitle'));
+        if ($t !== '') {
+            return $t;
+        }
+        $info = json_decode($this->ReadAttributeString('ServerInfo'), true) ?: [];
+        if (($info['player'] ?? '') !== '') {
+            return $info['player'];
+        }
+        $name = '';
+        foreach ($this->PlexJson('/clients')['Server'] ?? [] as $c) {
+            if ((string)$c['machineIdentifier'] === $this->ReadPropertyString('PlayerID')) {
+                $name = (string)$c['name'];
+            }
+        }
+        if ($name === '') {
+            $name = (string)($this->FindPlayers()[$this->ReadPropertyString('PlayerID')] ?? '');
+            $name = trim(explode(' – ', $name)[0]);
+        }
+        $name = preg_replace('/\.[A-Z0-9]{6,}$/', '', $name);   // e.g. „LG OLED55B68LA.DEUQLJP“
+        if ($name !== '' && ($info['id'] ?? '') !== '') {
+            $info['player'] = $name;
+            $this->WriteAttributeString('ServerInfo', (string)json_encode($info));
+        }
+        return $name !== '' ? $name : 'TV';
+    }
+
+    private function PlayerReady(): bool
+    {
+        $id = $this->ReadPropertyString('PlayerID');
+        foreach ($this->PlexJson('/clients')['Server'] ?? [] as $c) {
+            if ((string)$c['machineIdentifier'] === $id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ TV
+
+    private function PowerVariable(): int
+    {
+        $var = $this->ReadPropertyInteger('PowerVariable');
+        if ($var > 0 && IPS_VariableExists($var)) {
+            return $var;
+        }
+        $webos = $this->ReadPropertyInteger('WebOSInstance');
+        if ($this->ReadPropertyInteger('PowerMode') === 1 && $webos > 0 && IPS_InstanceExists($webos)) {
+            foreach (IPS_GetChildrenIDs($webos) as $child) {
+                $o = IPS_GetObject($child);
+                if ($o['ObjectType'] === OBJECTTYPE_VARIABLE && IPS_GetVariable($child)['VariableType'] === VARIABLETYPE_BOOLEAN
+                    && (strcasecmp($o['ObjectIdent'], 'power') === 0 || strcasecmp($o['ObjectName'], 'Power') === 0)) {
+                    return $child;
+                }
+            }
+        }
+        return 0;
+    }
+
+    private function PowerState(): ?bool
+    {
+        $var = $this->PowerVariable();
+        return $var > 0 ? (bool)GetValue($var) : null;
+    }
+
+    private function SwitchOn(string $name): void
+    {
+        $mode = $this->ReadPropertyInteger('PowerMode');
+        $wait = max(10, $this->ReadPropertyInteger('WaitTime'));
+        $webos = $this->ReadPropertyInteger('WebOSInstance');
+        if ($this->PowerState() !== true && $mode !== 0) {
+            $this->State(sprintf($this->Translate('Switching on TV … (%s)'), $name), true);
+            $this->PowerOn();
+            $var = $this->PowerVariable();
+            for ($i = 0; $i < $wait && $var > 0 && !GetValue($var); $i++) {
+                sleep(1);
+                if ($i === 15) {
+                    $this->PowerOn();
+                }
+            }
+            if ($var > 0 && !GetValue($var)) {
+                $this->State($this->Translate('TV could not be switched on'), false);
+                $this->LogMessage('TV not switched on', KL_WARNING);
+                return;
+            }
+            sleep($var > 0 ? 3 : 10);
+        }
+        if ($this->PlayerReady()) {
+            return;
+        }
+        $this->State(sprintf($this->Translate('Starting Plex … (%s)'), $name), true);
+        if ($mode === 1 && $webos > 0 && function_exists('WEBOS_LaunchApp')) {
+            try {
+                @WEBOS_LaunchApp($webos, $this->ReadPropertyString('PlexAppID'));
+            } catch (Throwable $e) {
+                $this->SendDebug('LaunchApp', $e->getMessage(), 0);
+            }
+        }
+        $script = $this->ReadPropertyInteger('AppScript');
+        if ($mode !== 1 && $script > 0 && IPS_ScriptExists($script)) {
+            IPS_RunScriptEx($script, ['ACTION' => 'StartPlex', 'INSTANCE' => $this->InstanceID]);
+        }
+        for ($i = 0; $i < 40; $i += 2) {
+            sleep(2);
+            if ($this->PlayerReady()) {
+                sleep(1);
+                return;
+            }
+        }
+    }
+
+    private function PowerOn(): void
+    {
+        switch ($this->ReadPropertyInteger('PowerMode')) {
+            case 1:
+                $webos = $this->ReadPropertyInteger('WebOSInstance');
+                if ($webos > 0 && function_exists('WEBOS_PowerOn')) {
+                    try {
+                        @WEBOS_PowerOn($webos);
+                    } catch (Throwable $e) {
+                        $this->SendDebug('PowerOn', $e->getMessage(), 0);
+                    }
+                }
+                break;
+            case 2:
+                $var = $this->ReadPropertyInteger('PowerVariable');
+                if ($var > 0 && IPS_VariableExists($var)) {
+                    @RequestAction($var, true);
+                }
+                break;
+            case 3:
+                $script = $this->ReadPropertyInteger('PowerScript');
+                if ($script > 0 && IPS_ScriptExists($script)) {
+                    IPS_RunScriptEx($script, ['ACTION' => 'PowerOn', 'INSTANCE' => $this->InstanceID]);
+                }
+                break;
+        }
+    }
+
+    // ------------------------------------------------------------------ Libraries
+
+    /** @return list<array{k:string,typ:string,titel:string,gruppe:string,unter:string,show:bool,lock:bool}> */
+    private function Sections(bool $all = false): array
+    {
+        $cache = json_decode($this->ReadAttributeString('Sections'), true);
+        if (!is_array($cache) || time() - (int)($cache['t'] ?? 0) > self::SECTIONS_MAX_AGE) {
+            $mc = $this->PlexJson('/library/sections');
+            if ($mc !== null) {
+                $cache = ['t' => time(), 's' => []];
+                foreach ($mc['Directory'] ?? [] as $d) {
+                    if (in_array($d['type'] ?? '', ['movie', 'show'], true)) {
+                        $cache['s'][] = ['k' => (string)$d['key'], 'typ' => (string)$d['type'], 'titel' => trim((string)$d['title'])];
+                    }
+                }
+                $this->WriteAttributeString('Sections', (string)json_encode($cache));
+            } elseif (!is_array($cache)) {
+                return [];
+            }
+        }
+        $config = [];
+        foreach (json_decode($this->ReadPropertyString('Libraries'), true) ?: [] as $row) {
+            $config[(string)($row['key'] ?? '')] = $row;
+        }
+        $group = $this->ReadPropertyBoolean('GroupLibraries');
+        $list = [];
+        foreach ($cache['s'] ?? [] as $i => $s) {
+            $row = $config[$s['k']] ?? [];
+            $s['show'] = (bool)($row['show'] ?? true);
+            $s['lock'] = (bool)($row['locked'] ?? false);
+            $parts = $group ? preg_split('/\s+/', $s['titel'], 2) : [$s['titel']];
+            $s['gruppe'] = mb_convert_case(mb_strtolower($parts[0]), MB_CASE_TITLE);
+            $s['unter'] = isset($parts[1]) ? mb_convert_case(mb_strtolower($parts[1]), MB_CASE_TITLE) : '';
+            $s['pos'] = (int)($row['order'] ?? (($s['typ'] === 'show' ? 500 : 0) + $i * 10));
+            if ($all || $s['show']) {
+                $list[] = $s;
+            }
+        }
+        usort($list, static fn($a, $b) => [$a['pos'], $a['titel']] <=> [$b['pos'], $b['titel']]);
+        return $list;
+    }
+
+    private function Visible(string $key): bool
+    {
+        foreach ($this->Sections() as $s) {
+            if ($s['k'] === $key) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Locked libraries need the PIN; without a valid 4-digit PIN they stay locked (fail closed). */
+    private function Locked(string $key): bool
+    {
+        foreach ($this->Sections(true) as $s) {
+            if ($s['k'] === $key) {
+                return $s['lock'];
+            }
+        }
+        return false;
+    }
+
+    private function Items(string $key): array
+    {
+        $file = $this->Dir() . 'list_' . $key . '.json';
+        if (is_file($file) && time() - filemtime($file) < self::LIST_MAX_AGE) {
+            $l = json_decode((string)file_get_contents($file), true);
+            if (is_array($l)) {
+                return $l;
+            }
+        }
+        $mc = $this->PlexJson('/library/sections/' . $key . '/all?includeGuids=0');
+        if ($mc === null) {
+            return is_file($file) ? (json_decode((string)file_get_contents($file), true) ?: []) : [];
+        }
+        $l = array_map([$this, 'Entry'], $mc['Metadata'] ?? []);
+        file_put_contents($file, json_encode($l, JSON_UNESCAPED_UNICODE));
+        return $l;
+    }
+
+    private function Entry(array $m): array
+    {
+        $e = [
+            'k'   => (string)$m['ratingKey'],
+            'typ' => (string)($m['type'] ?? ''),
+            't'   => (string)($m['title'] ?? ''),
+            'ot'  => (string)($m['originalTitle'] ?? ''),
+            'y'   => (int)($m['year'] ?? 0),
+            'd'   => (int)round(($m['duration'] ?? 0) / 60000),
+            'fsk' => isset($m['contentRatingAge']) ? (int)$m['contentRatingAge'] : null,
+            's'   => mb_substr((string)($m['summary'] ?? ''), 0, 900),
+            'th'  => (string)($m['thumb'] ?? ''),
+            'ar'  => (string)($m['art'] ?? ''),
+            'v'   => (int)($m['viewCount'] ?? 0),
+            'o'   => (int)($m['viewOffset'] ?? 0),
+            'a'   => (int)($m['addedAt'] ?? 0),
+            'r'   => isset($m['audienceRating']) ? round((float)$m['audienceRating'], 1) : null,
+        ];
+        if ($e['typ'] === 'show') {
+            $e['n'] = (int)($m['leafCount'] ?? 0);
+            $e['nv'] = (int)($m['viewedLeafCount'] ?? 0);
+            $e['st'] = (int)($m['childCount'] ?? 0);
+        } elseif ($e['typ'] === 'episode') {
+            $e['se'] = (int)($m['parentIndex'] ?? 0);
+            $e['ep'] = (int)($m['index'] ?? 0);
+        }
+        return $e;
+    }
+
+    // ------------------------------------------------------------------ Covers
+
+    private function Dir(): string
+    {
+        $d = IPS_GetKernelDir() . 'plexmediathek' . DIRECTORY_SEPARATOR . $this->InstanceID . DIRECTORY_SEPARATOR;
+        if (!is_dir($d)) {
+            @mkdir($d, 0755, true);
+        }
+        return $d;
+    }
+
+    private function Cover(string $path, bool $large): string
+    {
+        if (!preg_match('#^/library/metadata/\d+/(thumb|art)/\d+$#', $path)) {
+            return '';
+        }
+        $file = $this->Dir() . ($large ? 'g_' : 'c_') . md5($path) . '.jpg';
+        if (is_file($file)) {
+            if ($large) {
+                @touch($file);
+            }
+            return $file;
+        }
+        $size = $large ? 'width=1280&height=720' : 'width=240&height=360';
+        [$c, $b] = $this->Plex('/photo/:/transcode?' . $size . '&minSize=1&upscale=1&url=' . rawurlencode($path), 'GET', false, 15);
+        if ($c !== 200 || strlen($b) < 100) {
+            return '';
+        }
+        file_put_contents($file . '.tmp', $b);
+        rename($file . '.tmp', $file);
+        return $file;
+    }
+
+    private function ScheduleCovers(): void
+    {
+        $hour = $this->ReadPropertyInteger('CoverHour');
+        if ($hour < 0 || $hour > 23) {
+            $this->SetTimerInterval('Covers', 0);
+            return;
+        }
+        $next = mktime($hour, 15, 0);
+        if ($next <= time() + 60) {
+            $next = strtotime('+1 day', $next);
+        }
+        $this->SetTimerInterval('Covers', ($next - time()) * 1000);
+    }
+
+    // ------------------------------------------------------------------ PIN
+
+    private function CheckPin(string $code): array
+    {
+        $d = json_decode($this->ReadAttributeString('Pins'), true) ?: [];
+        $d += ['tok' => [], 'fail' => 0, 'until' => 0];
+        if ($d['until'] > time()) {
+            return ['ok' => false, 'msg' => sprintf($this->Translate('Too many wrong attempts – please wait %d min'), (int)ceil(($d['until'] - time()) / 60))];
+        }
+        $pin = $this->ReadPropertyString('PIN');
+        if (preg_match('/^\d{4}$/', $pin) && hash_equals($pin, $code)) {
+            $token = bin2hex(random_bytes(16));
+            $d['tok'] = array_filter($d['tok'], static fn($t) => $t > time());
+            $d['tok'][$token] = time() + max(1, $this->ReadPropertyInteger('PinValidity')) * 3600;
+            $d['fail'] = 0;
+            $this->WriteAttributeString('Pins', (string)json_encode($d));
+            return ['ok' => true, 't' => $token];
+        }
+        $d['fail']++;
+        if ($d['fail'] >= 5) {
+            $d['until'] = time() + 300;
+            $d['fail'] = 0;
+            $this->LogMessage('5 wrong PIN entries – locked for 5 min', KL_WARNING);
+        }
+        $this->WriteAttributeString('Pins', (string)json_encode($d));
+        return ['ok' => false, 'msg' => $this->Translate('Wrong code')];
+    }
+
+    private function Unlocked(): bool
+    {
+        $t = (string)($_GET['t'] ?? '');
+        if (strlen($t) < 16) {
+            return false;
+        }
+        $d = json_decode($this->ReadAttributeString('Pins'), true) ?: [];
+        return isset($d['tok'][$t]) && $d['tok'][$t] > time();
+    }
+
+    // ------------------------------------------------------------------ Helpers
+
+    private function State(string $text, bool $busy): void
+    {
+        $this->WriteAttributeString('State', (string)json_encode(['text' => $text, 'busy' => $busy, 'ts' => time()], JSON_UNESCAPED_UNICODE));
+        if ($this->GetValue('Status') !== $text) {
+            $this->SetValue('Status', $text);
+        }
+    }
+
+    private function HookPath(): string
+    {
+        $p = '/' . trim(preg_replace('#[^A-Za-z0-9_/-]#', '', $this->ReadPropertyString('HookPath')), '/');
+        if (!str_starts_with($p, '/hook/')) {
+            $p = '/hook' . $p;
+        }
+        return $p;
+    }
+
+    private function UpdateHook(): void
+    {
+        $old = $this->ReadAttributeString('RegisteredHook');
+        $new = $this->HookPath();
+        if ($old !== '' && $old !== $new) {
+            $this->UnregisterHook($old);
+        }
+        $this->RegisterHook($new);
+        $this->WriteAttributeString('RegisteredHook', $new);
+    }
+
+    private function Frame(): string
+    {
+        return '<iframe src="' . htmlspecialchars($this->HookPath()) . '" style="width:100%;height:100%;min-height:640px;border:0;display:block;background:#10161c"></iframe>';
+    }
+
+    private function Page(): string
+    {
+        $sections = array_map(static fn($s) => ['k' => $s['k'], 'typ' => $s['typ'], 'titel' => $s['titel'], 'gruppe' => $s['gruppe'],
+            'unter' => $s['unter'], 'lock' => $s['lock']], $this->Sections());
+        $server = trim($this->ReadPropertyString('ServerTitle'));
+        if ($server === '') {
+            $server = $this->ServerInfo()['name'] ?? 'Plex';
+        }
+        $words = ['Loading …', 'Plex not reachable', 'No titles', 'Search titles …', 'A – Z', 'Newest', 'Year', 'Rating', 'Unwatched',
+            'This category is protected.', 'Enter code', 'Enter security code', 'No connection', 'Play on TV', 'Resume', 'From the start',
+            'Continue', 'Play', 'Season', 'Seasons', 'Episodes', 'watched', 'Genre', 'Director', 'Starring', 'at', 'remaining', 'titles',
+            'No episodes', 'Loading episodes …', 'Command not received (Plex app open?)', 'TV on', 'TV off', 'Ready', 'Lock again',
+            'Library on %s with %s'];
+        $l = [];
+        foreach ($words as $w) {
+            $l[$w] = $this->Translate($w);
+        }
+        $cfg = json_encode([
+            'hook'  => $this->HookPath(),
+            'sek'   => $sections,
+            'sort'  => $this->ReadPropertyString('DefaultSort'),
+            'title' => sprintf($l['Library on %s with %s'], '<b>' . htmlspecialchars($server) . '</b>', '<b>' . htmlspecialchars($this->PlayerName()) . '</b>'),
+            'l'     => $l,
+        ],JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
+        return str_replace('/*CFG*/', 'var CFG=' . $cfg . ';', (string)file_get_contents(__DIR__ . '/page.html'));
+    }
+}
