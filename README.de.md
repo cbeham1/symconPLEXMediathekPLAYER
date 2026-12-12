@@ -20,7 +20,7 @@ Ist der Fernseher aus, schaltet das Modul ihn vorher ein und startet die Plex-Ap
   Freigabe für einstellbare Stunden, nach 5 Fehlversuchen 5 Minuten gesperrt
   
   ![PIN](docs/pin.png)
-* **Einschalten** des Fernsehers wählbar: **Wake-on-LAN** (eingebaut, kein Zusatzmodul), LG-webOS-Modul (einschalten + Plex-App starten), beliebige Schalt-Variable oder eigenes Skript
+* **Einschalten** des Fernsehers wählbar: **LG webOS eingebaut** (einschalten + Plex-App starten, kein Zusatzmodul), **Wake-on-LAN** (eingebaut), LG-webOS-Modul (einschalten + Plex-App starten), beliebige Schalt-Variable oder eigenes Skript
 * Fußleiste mit Status („TV wird eingeschaltet …“, „Läuft am TV: …“) und Pause / Play / Stopp
 * Cover werden lokal zwischengespeichert und jede Nacht ergänzt – die Kachel lädt sofort
 * Optional zusätzliche HTML-Box-Variable für das WebFront
@@ -74,11 +74,26 @@ oder in deinem Router / NAS.
 
 | Variante | Braucht | Plex-App starten |
 | --- | --- | --- |
+| **LG webOS eingebaut** (empfohlen für LG) | IP- und MAC-Adresse des TVs, einmal koppeln | ja, automatisch |
 | **Wake-on-LAN** | nur die MAC-Adresse des TVs | macht der TV selbst (zuletzt genutzte App / Autostart) oder das optionale App-Skript |
 | **LG-webOS-Modul** | Modul „WebOS“ aus dem Store | ja, automatisch |
 | **Schalt-Variable** | z. B. Steckdose, IR-/CEC-Gateway | optionales App-Skript |
 | **Skript** | eigenes Skript (`$_IPS['ACTION'] = 'PowerOn'`) | optionales App-Skript |
 | **Gar nicht** | – | Player muss bereit sein (z. B. Streaming-Box mit offener Plex-App) |
+
+**LG webOS eingebaut einrichten** (LG-Fernseher ab 2014, webOS 1 bis aktuell – kein Zusatzmodul nötig):
+1. Am TV **„Mobile TV On“** bzw. **„Wake on LAN“** einschalten (Einstellungen › Allgemein › Geräte bzw. Netzwerk) –
+   sonst lässt sich der TV aus dem Standby nicht wecken.
+2. IP- und MAC-Adresse des TVs heraussuchen (TV-Menü › Netzwerk › Verbindungsstatus oder Router). Am besten im Router
+   eine feste IP für den TV vergeben.
+3. In der Instanz „Einschalten über“ → **LG webOS eingebaut**, IP und MAC eintragen, übernehmen.
+4. TV einschalten, **„Mit TV koppeln“** klicken und am Fernseher die Anfrage **bestätigen** (60 s Zeit).
+   Wer schon das LG-WebOS-Modul nutzt, klickt stattdessen **„IP, MAC und Kopplung aus dem LG-WebOS-Modul übernehmen“** –
+   dann ist keine neue Bestätigung nötig.
+5. **„TV-Verbindung testen“** zeigt die App, die gerade läuft (Plex = `cdp-30`).
+
+Die Mediathek weckt den TV per Wake-on-LAN, verbindet sich (Port 3001 verschlüsselt, sonst 3000) und startet die
+Plex-App, bis der Plex-Player erscheint.
 
 **Wake-on-LAN einrichten:**
 1. Am Fernseher die Netzwerk-Einschaltung aktivieren – je nach Hersteller „Wake on LAN“, „Mobile TV On“ (LG),
@@ -114,6 +129,8 @@ Skripte zum Einschalten bzw. App-Starten bekommen `$_IPS['ACTION']` (`PowerOn` /
 | `PLEXMT_Command(int $id, string $Command)` | `play`, `pause`, `stop`, `skipNext`, `skipPrevious`, `stepForward`, `stepBack` |
 | `PLEXMT_PreloadCovers(int $id)` | Alle fehlenden Cover in den Zwischenspeicher laden |
 | `PLEXMT_TestConnection(int $id)` | Server und Player prüfen |
+| `PLEXMT_PairTV(int $id)` | LG webOS eingebaut: mit dem TV koppeln (am TV bestätigen) |
+| `PLEXMT_TestTV(int $id)` | LG webOS eingebaut: Verbindung prüfen, App im Vordergrund |
 | `PLEXMT_GetAnnouncement(int $id, string $Context)` | Durchsage-Schnittstelle v1 (JSON `{"version":1,"source",…,"items":[{"topic","text","severity","reason"}]}`) |
 
 ## Spenden

@@ -20,7 +20,7 @@ switches it on first and starts the Plex app. **Deutsch:** [README.de.md](README
   unlocked for a configurable number of hours, locked for 5 minutes after 5 wrong attempts
 
   ![PIN](docs/pin.png)
-* **Switching on** the TV: **Wake-on-LAN** (built in, no additional module), LG webOS module (power on + start Plex app), any switch variable or your own script
+* **Switching on** the TV: **LG webOS built in** (power on + start Plex app, no additional module), **Wake-on-LAN** (built in), LG webOS module (power on + start Plex app), any switch variable or your own script
 * Footer with status (“Switching TV on …”, “Playing on TV: …”) and pause / play / stop
 * Covers are cached locally and completed every night – the tile loads instantly
 * Optional additional HTML box variable for the WebFront
@@ -66,11 +66,24 @@ form, open the Plex app on the TV (same Plex account) and reopen the form.
 
 | Option | Needs | Starting the Plex app |
 | --- | --- | --- |
+| **LG webOS built in** (recommended for LG) | IP and MAC address of the TV, pair once | yes, automatically |
 | **Wake-on-LAN** | only the MAC address of the TV | done by the TV itself (last used app / autostart) or the optional app script |
 | **LG webOS module** | module “WebOS” from the store | yes, automatically |
 | **Switch variable** | e.g. smart plug, IR/CEC gateway | optional app script |
 | **Script** | your own script (`$_IPS['ACTION'] = 'PowerOn'`) | optional app script |
 | **Not at all** | – | the player must be ready (e.g. streaming box with the Plex app open) |
+
+**Setting up LG webOS built in** (LG TVs from 2014, webOS 1 to current – no additional module):
+1. On the TV switch on **“Mobile TV On”** / **“Wake on LAN”** (Settings › General › Devices or Network).
+2. Look up IP and MAC address of the TV (TV menu › network › connection status or router); a fixed IP is recommended.
+3. In the instance select “Switch on with” → **LG webOS built in**, enter IP and MAC, apply.
+4. Switch the TV on, click **“Pair with TV”** and **confirm** the request on the TV (60 s).
+   If you already use the LG WebOS module, click **“Take over IP, MAC and pairing from the LG WebOS module”** instead –
+   no new confirmation needed.
+5. **“Test TV connection”** shows the app in the foreground (Plex = `cdp-30`).
+
+The library wakes the TV via Wake-on-LAN, connects (port 3001 TLS, otherwise 3000) and launches the Plex app until the
+Plex player appears.
 
 **Setting up Wake-on-LAN:**
 1. Enable power-on via network on the TV – depending on the brand “Wake on LAN”, “Mobile TV On” (LG),
@@ -105,6 +118,8 @@ Scripts for switching on / starting the app receive `$_IPS['ACTION']` (`PowerOn`
 | `PLEXMT_Command(int $id, string $Command)` | `play`, `pause`, `stop`, `skipNext`, `skipPrevious`, `stepForward`, `stepBack` |
 | `PLEXMT_PreloadCovers(int $id)` | Loads all missing covers into the cache |
 | `PLEXMT_TestConnection(int $id)` | Checks server and player |
+| `PLEXMT_PairTV(int $id)` | LG webOS built in: pair with the TV (confirm on the TV) |
+| `PLEXMT_TestTV(int $id)` | LG webOS built in: check the connection, app in the foreground |
 | `PLEXMT_GetAnnouncement(int $id, string $Context)` | Announcement interface v1 (JSON `{"version":1,"source",…,"items":[{"topic","text","severity","reason"}]}`) |
 
 ## Donate
