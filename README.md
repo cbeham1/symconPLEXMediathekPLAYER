@@ -67,6 +67,9 @@ form, open the Plex app on the TV (same Plex account) and reopen the form.
 | Option | Needs | Starting the Plex app |
 | --- | --- | --- |
 | **LG webOS built in** (recommended for LG) | IP and MAC address of the TV, pair once | yes, automatically |
+| **Samsung Tizen built in** (2016+) | IP (+ MAC recommended), pair once | yes, automatically (app ID 3201512006963) |
+| **Sony Bravia built in** | IP + pre-shared key | yes, automatically (from the app list) |
+| **Roku TV built in** (TCL, Hisense, …) | IP | yes, automatically (from the app list) |
 | **Wake-on-LAN** | only the MAC address of the TV | done by the TV itself (last used app / autostart) or the optional app script |
 | **LG webOS module** | module “WebOS” from the store | yes, automatically |
 | **Switch variable** | e.g. smart plug, IR/CEC gateway | optional app script |
@@ -84,6 +87,20 @@ form, open the Plex app on the TV (same Plex account) and reopen the form.
 
 The library wakes the TV via Wake-on-LAN, connects (port 3001 TLS, otherwise 3000) and launches the Plex app until the
 Plex player appears.
+
+**Samsung (Tizen, 2016+):** switch on “Power on with mobile” / “Wake on LAN” (Settings › General › Network › Expert
+settings). Select **Samsung Tizen built in**, enter IP and MAC, switch the TV on, **“Pair with TV”** and choose “Allow”
+on the TV. Plex is started via app ID `3201512006963`.
+
+**Sony Bravia:** Settings › Network › Home network › IP control: authentication “Normal and Pre-Shared Key”, set a key;
+switch on “Remote start”. Select **Sony Bravia built in**, enter IP and the same key. The Plex app is looked up in the
+app list of the TV.
+
+**Roku TV:** Settings › System › Advanced system settings › “Control by mobile apps” = Enabled; Power › “Fast TV start”
+on. Select **Roku TV built in**, enter the IP. The Plex app is looked up in the app list.
+
+For all: **“Test TV connection”** shows the power state and the Plex app found. Samsung, Sony and Roku follow the
+manufacturers' interfaces but have not been tested on a device yet – feedback welcome.
 
 **Setting up Wake-on-LAN:**
 1. Enable power-on via network on the TV – depending on the brand “Wake on LAN”, “Mobile TV On” (LG),

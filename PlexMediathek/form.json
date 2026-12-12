@@ -45,18 +45,26 @@
                         { "caption": "Switch variable (RequestAction true)", "value": 2 },
                         { "caption": "Script", "value": 3 },
                         { "caption": "Wake-on-LAN (no additional module needed)", "value": 4 },
-                        { "caption": "LG webOS built in (switch on + start Plex app, no additional module)", "value": 5 }
+                        { "caption": "LG webOS built in (switch on + start Plex app, no additional module)", "value": 5 },
+                        { "caption": "Samsung Tizen built in (switch on + start Plex app)", "value": 6 },
+                        { "caption": "Sony Bravia built in (switch on + start Plex app)", "value": 7 },
+                        { "caption": "Roku TV built in (switch on + start Plex app)", "value": 8 }
                     ]
                 },
                 {
                     "type": "ValidationTextBox",
                     "name": "LGHost",
-                    "caption": "IP address of the LG TV"
+                    "caption": "IP address of the TV"
+                },
+                {
+                    "type": "PasswordTextBox",
+                    "name": "SonyPSK",
+                    "caption": "Pre-shared key (as set on the TV)"
                 },
                 {
                     "type": "Label",
-                    "name": "LGHint",
-                    "caption": "On the TV switch on „Mobile TV On“ / „Wake on LAN“ (Settings › General › Devices or Network). Pair once with the TV switched on and confirm the request on the TV."
+                    "name": "TVHint",
+                    "caption": ""
                 },
                 {
                     "type": "RowLayout",
@@ -96,7 +104,7 @@
                 {
                     "type": "ValidationTextBox",
                     "name": "PlexAppID",
-                    "caption": "webOS app ID of Plex"
+                    "caption": "App ID of Plex (empty = default)"
                 },
                 {
                     "type": "SelectVariable",
@@ -302,7 +310,8 @@
         { "code": 104, "icon": "inactive", "caption": "Please enter server address and Plex token." },
         { "code": 201, "icon": "error", "caption": "Please select a player." },
         { "code": 202, "icon": "error", "caption": "The PIN must have exactly 4 digits." },
-        { "code": 205, "icon": "error", "caption": "LG webOS: please enter the IP address of the TV." },
+        { "code": 206, "icon": "error", "caption": "Sony Bravia: please enter the pre-shared key." },
+        { "code": 205,"icon": "error", "caption": "Built-in TV control: please enter the IP address of the TV." },
         { "code": 204,"icon": "error", "caption": "Wake-on-LAN: please enter a valid MAC address." },
         { "code": 203,"icon": "error", "caption": "Libraries are marked „PIN required“ but no PIN is set – they stay locked." }
     ]

@@ -75,6 +75,9 @@ oder in deinem Router / NAS.
 | Variante | Braucht | Plex-App starten |
 | --- | --- | --- |
 | **LG webOS eingebaut** (empfohlen für LG) | IP- und MAC-Adresse des TVs, einmal koppeln | ja, automatisch |
+| **Samsung Tizen eingebaut** (ab 2016) | IP (+ MAC empfohlen), einmal koppeln | ja, automatisch (App-ID 3201512006963) |
+| **Sony Bravia eingebaut** | IP + Pre-Shared Key | ja, automatisch (aus der App-Liste) |
+| **Roku-TV eingebaut** (TCL, Hisense, …) | IP | ja, automatisch (aus der App-Liste) |
 | **Wake-on-LAN** | nur die MAC-Adresse des TVs | macht der TV selbst (zuletzt genutzte App / Autostart) oder das optionale App-Skript |
 | **LG-webOS-Modul** | Modul „WebOS“ aus dem Store | ja, automatisch |
 | **Schalt-Variable** | z. B. Steckdose, IR-/CEC-Gateway | optionales App-Skript |
@@ -94,6 +97,21 @@ oder in deinem Router / NAS.
 
 Die Mediathek weckt den TV per Wake-on-LAN, verbindet sich (Port 3001 verschlüsselt, sonst 3000) und startet die
 Plex-App, bis der Plex-Player erscheint.
+
+**Samsung (Tizen, ab 2016):** am TV „Mit Mobilgerät einschalten“ / „Wake on LAN“ einschalten (Einstellungen › Allgemein ›
+Netzwerk › Experteneinstellungen). In der Instanz **Samsung Tizen eingebaut**, IP und MAC eintragen, TV einschalten,
+**„Mit TV koppeln“** und am TV „Zulassen“ wählen. Plex wird über die App-ID `3201512006963` gestartet.
+
+**Sony Bravia:** Einstellungen › Netzwerk › Heimnetzwerk › IP-Steuerung: Authentifizierung „Normal und Pre-Shared Key“,
+einen Schlüssel festlegen; „Fernstart“ einschalten. In der Instanz **Sony Bravia eingebaut**, IP und denselben Schlüssel
+eintragen. Die Plex-App wird in der App-Liste des TVs gesucht.
+
+**Roku-TV:** Einstellungen › System › Erweiterte Systemeinstellungen › „Steuerung durch mobile Apps“ = Aktiviert;
+Energie › „Schneller TV-Start“ ein. In der Instanz **Roku-TV eingebaut**, IP eintragen. Die Plex-App wird in der
+App-Liste gesucht.
+
+Für alle: **„TV-Verbindung testen“** zeigt Zustand und gefundene Plex-App. Samsung, Sony und Roku sind nach den
+Hersteller-Schnittstellen umgesetzt, aber noch ohne eigenes Testgerät – Rückmeldungen sind willkommen.
 
 **Wake-on-LAN einrichten:**
 1. Am Fernseher die Netzwerk-Einschaltung aktivieren – je nach Hersteller „Wake on LAN“, „Mobile TV On“ (LG),
