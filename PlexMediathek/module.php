@@ -29,7 +29,9 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterPropertyString('ServerTitle', '');
         $this->RegisterPropertyString('PlayerTitle', '');
         // Switching on
-        $this->RegisterPropertyInteger('PowerMode', 0);       // 0 none, 1 LG webOS, 2 switch variable, 3 script
+        $this->RegisterPropertyInteger('PowerMode', 0);       // 0 none, 1 LG webOS, 2 switch variable, 3 script, 4 Wake-on-LAN
+        $this->RegisterPropertyString('WOLMac', '');
+        $this->RegisterPropertyString('WOLBroadcast', '255.255.255.255');
         $this->RegisterPropertyInteger('WebOSInstance', 0);
         $this->RegisterPropertyString('PlexAppID', 'cdp-30');
         $this->RegisterPropertyInteger('PowerVariable', 0);
@@ -97,6 +99,8 @@ class PlexMediathek extends IPSModuleStrict
             $this->SetStatus(203);
         } elseif ($this->ReadPropertyString('PlayerID') === '') {
             $this->SetStatus(201);
+        } elseif ($this->ReadPropertyInteger('PowerMode') === 4 && $this->MacBytes() === '') {
+            $this->SetStatus(204);
         } else {
             $this->SetStatus(102);
         }
@@ -125,6 +129,9 @@ class PlexMediathek extends IPSModuleStrict
                 $this->UpdateFormField('PlexAppID', 'visible', $mode === 1);
                 $this->UpdateFormField('PowerScript', 'visible', $mode === 3);
                 $this->UpdateFormField('AppScript', 'visible', $mode !== 1);
+                $this->UpdateFormField('WOLMac', 'visible', $mode === 4);
+                $this->UpdateFormField('WOLBroadcast', 'visible', $mode === 4);
+                $this->UpdateFormField('WOLHint', 'visible', $mode === 4);
                 return;
             case 'MessageEnabledChanged':
                 foreach (['MessageList', 'StatusCategory', 'ErrorCategory', 'MessageHours'] as $field) {
@@ -172,6 +179,8 @@ class PlexMediathek extends IPSModuleStrict
                     $e['visible'] = $mode === 3;
                 } elseif ($name === 'AppScript') {
                     $e['visible'] = $mode !== 1;
+                } elseif (in_array($name, ['WOLMac', 'WOLBroadcast', 'WOLHint'], true)) {
+                    $e['visible'] = $mode === 4;
                 } elseif ($name === 'MessageEnabled') {
                     $e['enabled'] = $mzInstalled;
                 } elseif ($name === 'MessageMissing') {
@@ -601,7 +610,25 @@ class PlexMediathek extends IPSModuleStrict
     {
         $mode = $this->ReadPropertyInteger('PowerMode');
         $wait = max(10, $this->ReadPropertyInteger('WaitTime'));
-        $webos = $this->ReadPropertyInteger('WebOSInstance');
+        if ($mode === 4 && $this->PowerVariable() === 0) {
+            // Wake-on-LAN without feedback: send, wait until the Plex player appears, repeat the packet every 10 s
+            $this->State(sprintf($this->Translate('Switching on TV … (%s)'), $name), true);
+            $limit = $wait + 40;
+            for ($i = 0; $i < $limit; $i += 2) {
+                if ($i % 10 === 0 && $i <= 30) {
+                    $this->WakeOnLan();
+                }
+                if ($i === 20) {
+                    $this->StartApp($name);
+                }
+                sleep(2);
+                if ($this->PlayerReady()) {
+                    sleep(1);
+                    return;
+                }
+            }
+            return;
+        }
         if ($this->PowerState() !== true && $mode !== 0) {
             $this->State(sprintf($this->Translate('Switching on TV … (%s)'), $name), true);
             $this->PowerOn();
@@ -623,6 +650,21 @@ class PlexMediathek extends IPSModuleStrict
         if ($this->PlayerReady()) {
             return;
         }
+        $this->StartApp($name);
+        for ($i = 0; $i < 40; $i += 2) {
+            sleep(2);
+            if ($this->PlayerReady()) {
+                sleep(1);
+                return;
+            }
+        }
+    }
+
+    /** Starts the Plex app: LG webOS module, otherwise the optional app script. */
+    private function StartApp(string $name): void
+    {
+        $mode = $this->ReadPropertyInteger('PowerMode');
+        $webos = $this->ReadPropertyInteger('WebOSInstance');
         $this->State(sprintf($this->Translate('Starting Plex … (%s)'), $name), true);
         if ($mode === 1 && $webos > 0 && function_exists('WEBOS_LaunchApp')) {
             try {
@@ -635,13 +677,38 @@ class PlexMediathek extends IPSModuleStrict
         if ($mode !== 1 && $script > 0 && IPS_ScriptExists($script)) {
             IPS_RunScriptEx($script, ['ACTION' => 'StartPlex', 'INSTANCE' => $this->InstanceID]);
         }
-        for ($i = 0; $i < 40; $i += 2) {
-            sleep(2);
-            if ($this->PlayerReady()) {
-                sleep(1);
-                return;
-            }
+    }
+
+    /** MAC address as 6 bytes ('' if invalid); accepts 00:11:22:33:44:55, 00-11-…, 001122334455. */
+    private function MacBytes(): string
+    {
+        $hex = preg_replace('/[^0-9a-f]/i', '', $this->ReadPropertyString('WOLMac'));
+        return strlen((string)$hex) === 12 ? (string)hex2bin((string)$hex) : '';
+    }
+
+    /** Sends the Wake-on-LAN magic packet (UDP broadcast, ports 9 and 7). */
+    private function WakeOnLan(): bool
+    {
+        $mac = $this->MacBytes();
+        if ($mac === '') {
+            $this->SendDebug('WOL', 'invalid MAC address', 0);
+            return false;
         }
+        $packet = str_repeat("\xFF", 6) . str_repeat($mac, 16);
+        $broadcast = trim($this->ReadPropertyString('WOLBroadcast')) ?: '255.255.255.255';
+        $ctx = stream_context_create(['socket' => ['so_broadcast' => true]]);
+        $sent = false;
+        foreach ([9, 7] as $port) {
+            $s = @stream_socket_client('udp://' . $broadcast . ':' . $port, $errno, $errstr, 2, STREAM_CLIENT_CONNECT, $ctx);
+            if ($s === false) {
+                $this->SendDebug('WOL', "$broadcast:$port $errstr", 0);
+                continue;
+            }
+            $sent = @fwrite($s, $packet) === strlen($packet) || $sent;
+            fclose($s);
+        }
+        $this->SendDebug('WOL', $sent ? 'magic packet sent' : 'not sent', 0);
+        return $sent;
     }
 
     private function PowerOn(): void
@@ -668,6 +735,9 @@ class PlexMediathek extends IPSModuleStrict
                 if ($script > 0 && IPS_ScriptExists($script)) {
                     IPS_RunScriptEx($script, ['ACTION' => 'PowerOn', 'INSTANCE' => $this->InstanceID]);
                 }
+                break;
+            case 4:
+                $this->WakeOnLan();
                 break;
         }
     }

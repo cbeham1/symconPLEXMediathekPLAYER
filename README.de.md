@@ -20,7 +20,7 @@ Ist der Fernseher aus, schaltet das Modul ihn vorher ein und startet die Plex-Ap
   Freigabe für einstellbare Stunden, nach 5 Fehlversuchen 5 Minuten gesperrt
   
   ![PIN](docs/pin.png)
-* **Einschalten** des Fernsehers wählbar: LG-webOS-Modul (einschalten + Plex-App starten), beliebige Schalt-Variable oder eigenes Skript
+* **Einschalten** des Fernsehers wählbar: **Wake-on-LAN** (eingebaut, kein Zusatzmodul), LG-webOS-Modul (einschalten + Plex-App starten), beliebige Schalt-Variable oder eigenes Skript
 * Fußleiste mit Status („TV wird eingeschaltet …“, „Läuft am TV: …“) und Pause / Play / Stopp
 * Cover werden lokal zwischengespeichert und jede Nacht ergänzt – die Kachel lädt sofort
 * Optional zusätzliche HTML-Box-Variable für das WebFront
@@ -36,7 +36,7 @@ Ist der Fernseher aus, schaltet das Modul ihn vorher ein und startet die Plex-Ap
 1. Modul über den Module Store installieren, Instanz **Plex Mediathek** anlegen.
 2. Server-Adresse (z. B. `http://192.168.1.10:32400`) und **Plex-Token** eintragen (Anleitung siehe unten), übernehmen, Formular neu öffnen.
 3. **Player** auswählen und unter „TV einschalten“ festlegen, wie der Fernseher eingeschaltet wird
-   (bei LG webOS: Gerät wählen, App-ID von Plex ist `cdp-30`).
+   (siehe [Fernseher einschalten](#fernseher-einschalten); bei LG webOS: Gerät wählen, App-ID von Plex ist `cdp-30`).
 4. Optional unter „Bibliotheken und PIN“ Reihenfolge, Anzeige und „PIN nötig“ setzen und eine 4-stellige PIN eintragen.
 5. „Verbindung testen“ und die Instanz als Kachel in die Kachel-Visualisierung legen.
 
@@ -69,6 +69,29 @@ oder in deinem Router / NAS.
 - Der Token ist wie ein Passwort: **nicht weitergeben**, nicht in Foren oder Screenshots zeigen.
 - Änderst du das Plex-Passwort oder meldest dich „auf allen Geräten ab“, wird der Token ungültig – dann einfach neu holen.
 - Erscheint im Formular kein Player: Plex-App am Fernseher öffnen (gleiches Plex-Konto), Formular neu öffnen.
+
+## Fernseher einschalten
+
+| Variante | Braucht | Plex-App starten |
+| --- | --- | --- |
+| **Wake-on-LAN** | nur die MAC-Adresse des TVs | macht der TV selbst (zuletzt genutzte App / Autostart) oder das optionale App-Skript |
+| **LG-webOS-Modul** | Modul „WebOS“ aus dem Store | ja, automatisch |
+| **Schalt-Variable** | z. B. Steckdose, IR-/CEC-Gateway | optionales App-Skript |
+| **Skript** | eigenes Skript (`$_IPS['ACTION'] = 'PowerOn'`) | optionales App-Skript |
+| **Gar nicht** | – | Player muss bereit sein (z. B. Streaming-Box mit offener Plex-App) |
+
+**Wake-on-LAN einrichten:**
+1. Am Fernseher die Netzwerk-Einschaltung aktivieren – je nach Hersteller „Wake on LAN“, „Mobile TV On“ (LG),
+   „Über Netzwerk einschalten“ (Samsung) oder „Fernstart“ (Sony).
+2. Die **MAC-Adresse** steht im Menü des TVs unter Netzwerk / Verbindungsstatus oder in der Geräteliste des Routers.
+   Bei WLAN die WLAN-MAC, bei Kabel die LAN-MAC verwenden.
+3. In der Instanz „Einschalten über“ → **Wake-on-LAN**, MAC-Adresse eintragen. Die Broadcast-Adresse passt meist
+   (`255.255.255.255`); sonst die des eigenen Netzes, z. B. `192.168.1.255`.
+4. Damit die Plex-App von selbst startet: Plex als letzte App offen lassen, bevor der TV ausgeschaltet wird, oder
+   Plex im TV als Start-App festlegen (falls möglich).
+
+Die Mediathek wartet nach dem Wecken, bis der Plex-Player erscheint (Wartezeit einstellbar), und schickt das
+Weck-Paket mehrmals. Optional zeigt eine Power-Variable an, ob der TV schon an ist.
 
 ## Infodurchsagen und Meldungszentrale
 

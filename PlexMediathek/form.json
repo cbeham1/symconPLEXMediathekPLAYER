@@ -43,8 +43,25 @@
                         { "caption": "Not at all (player is always ready)", "value": 0 },
                         { "caption": "LG webOS module (switch on + start Plex app)", "value": 1 },
                         { "caption": "Switch variable (RequestAction true)", "value": 2 },
-                        { "caption": "Script", "value": 3 }
+                        { "caption": "Script", "value": 3 },
+                        { "caption": "Wake-on-LAN (no additional module needed)", "value": 4 }
                     ]
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "WOLMac",
+                    "caption": "MAC address of the TV (e.g. 00:11:22:33:44:55)",
+                    "validate": "^([0-9A-Fa-f]{2}[:-]?){5}[0-9A-Fa-f]{2}$"
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "WOLBroadcast",
+                    "caption": "Broadcast address (e.g. 192.168.1.255)"
+                },
+                {
+                    "type": "Label",
+                    "name": "WOLHint",
+                    "caption": "Wake-on-LAN only switches the TV on. Switch on „Wake on LAN / Mobile TV On“ on the TV and let it start the Plex app by itself (last app or autostart) – or use the optional app script."
                 },
                 {
                     "type": "SelectInstance",
@@ -260,6 +277,7 @@
         { "code": 104, "icon": "inactive", "caption": "Please enter server address and Plex token." },
         { "code": 201, "icon": "error", "caption": "Please select a player." },
         { "code": 202, "icon": "error", "caption": "The PIN must have exactly 4 digits." },
-        { "code": 203, "icon": "error", "caption": "Libraries are marked „PIN required“ but no PIN is set – they stay locked." }
+        { "code": 204, "icon": "error", "caption": "Wake-on-LAN: please enter a valid MAC address." },
+        { "code": 203,"icon": "error", "caption": "Libraries are marked „PIN required“ but no PIN is set – they stay locked." }
     ]
 }

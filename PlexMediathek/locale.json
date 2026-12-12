@@ -129,7 +129,12 @@
             "Message list": "Meldungsliste",
             "Category for status messages (playing on TV)": "Kategorie für Statusmeldungen (läuft am TV)",
             "Category for errors (TV does not switch on, player not reachable)": "Kategorie für Fehler (TV geht nicht an, Player nicht erreichbar)",
-            "Display duration (0 = until confirmed)": "Anzeigedauer (0 = bis zur Bestätigung)"
+            "Display duration (0 = until confirmed)": "Anzeigedauer (0 = bis zur Bestätigung)",
+            "Wake-on-LAN (no additional module needed)": "Wake-on-LAN (kein Zusatzmodul nötig)",
+            "MAC address of the TV (e.g. 00:11:22:33:44:55)": "MAC-Adresse des TVs (z. B. 00:11:22:33:44:55)",
+            "Broadcast address (e.g. 192.168.1.255)": "Broadcast-Adresse (z. B. 192.168.1.255)",
+            "Wake-on-LAN only switches the TV on. Switch on „Wake on LAN / Mobile TV On“ on the TV and let it start the Plex app by itself (last app or autostart) – or use the optional app script.": "Wake-on-LAN schaltet den TV nur ein. Am TV „Wake on LAN“ bzw. „Mobile TV On“ einschalten und die Plex-App selbst starten lassen (zuletzt genutzte App oder Autostart) – oder das optionale App-Skript nutzen.",
+            "Wake-on-LAN: please enter a valid MAC address.": "Wake-on-LAN: bitte eine gültige MAC-Adresse eingeben."
         }
     }
 }

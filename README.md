@@ -20,7 +20,7 @@ switches it on first and starts the Plex app. **Deutsch:** [README.de.md](README
   unlocked for a configurable number of hours, locked for 5 minutes after 5 wrong attempts
 
   ![PIN](docs/pin.png)
-* **Switching on** the TV: LG webOS module (power on + start Plex app), any switch variable or your own script
+* **Switching on** the TV: **Wake-on-LAN** (built in, no additional module), LG webOS module (power on + start Plex app), any switch variable or your own script
 * Footer with status (“Switching TV on …”, “Playing on TV: …”) and pause / play / stop
 * Covers are cached locally and completed every night – the tile loads instantly
 * Optional additional HTML box variable for the WebFront
@@ -61,6 +61,29 @@ e.g. `http://192.168.1.10:32400`. You can see the IP in the address bar from ste
 **Good to know:** the token is like a password – do not share it or show it in forums or screenshots. If you change your
 Plex password or sign out “of all devices”, the token becomes invalid – just get a new one. If no player appears in the
 form, open the Plex app on the TV (same Plex account) and reopen the form.
+
+## Switching on the TV
+
+| Option | Needs | Starting the Plex app |
+| --- | --- | --- |
+| **Wake-on-LAN** | only the MAC address of the TV | done by the TV itself (last used app / autostart) or the optional app script |
+| **LG webOS module** | module “WebOS” from the store | yes, automatically |
+| **Switch variable** | e.g. smart plug, IR/CEC gateway | optional app script |
+| **Script** | your own script (`$_IPS['ACTION'] = 'PowerOn'`) | optional app script |
+| **Not at all** | – | the player must be ready (e.g. streaming box with the Plex app open) |
+
+**Setting up Wake-on-LAN:**
+1. Enable power-on via network on the TV – depending on the brand “Wake on LAN”, “Mobile TV On” (LG),
+   “Power on with mobile / network” (Samsung) or “Remote start” (Sony).
+2. The **MAC address** is shown in the TV menu under network / connection status or in the device list of your router.
+   Use the Wi-Fi MAC for Wi-Fi and the LAN MAC for a cable connection.
+3. In the instance select “Switch on with” → **Wake-on-LAN** and enter the MAC address. The broadcast address usually fits
+   (`255.255.255.255`); otherwise use the one of your network, e.g. `192.168.1.255`.
+4. To have the Plex app start by itself: leave Plex open as the last app before switching the TV off, or set Plex as the
+   start app of the TV (if available).
+
+After waking the TV the library waits until the Plex player appears (adjustable wait time) and repeats the wake packet.
+Optionally a power variable tells whether the TV is already on.
 
 ## Announcements and messages
 
