@@ -2,12 +2,41 @@
     "elements": [
         {
             "type": "Label",
-            "caption": "Plex Media Server"
+            "caption": "Media server (Plex or Jellyfin)"
+        },
+        {
+            "type": "RowLayout",
+            "items": [
+                {
+                    "type": "Button",
+                    "caption": "Search servers in the network",
+                    "onClick": "IPS_RequestAction($id, 'Discover', 0);"
+                },
+                {
+                    "type": "Select",
+                    "name": "Found",
+                    "caption": "Found",
+                    "visible": false,
+                    "width": "420px",
+                    "options": [],
+                    "onChange": "IPS_RequestAction($id, 'UseFound', $Found);"
+                }
+            ]
+        },
+        {
+            "type": "Select",
+            "name": "ServerType",
+            "caption": "Server type",
+            "onChange": "IPS_RequestAction($id, 'ServerTypeChanged', $ServerType);",
+            "options": [
+                { "caption": "Plex Media Server", "value": 0 },
+                { "caption": "Jellyfin", "value": 1 }
+            ]
         },
         {
             "type": "ValidationTextBox",
             "name": "ServerURL",
-            "caption": "Server address (e.g. http://192.168.1.10:32400)",
+            "caption": "Server address (e.g. http://192.168.1.10:32400 or :8096)",
             "width": "400px"
         },
         {
@@ -17,18 +46,33 @@
         },
         {
             "type": "Label",
+            "name": "TokenHint",
             "caption": "Plex token: Plex Web › any title › ⋯ › Get Info › View XML – the value of X-Plex-Token in the address."
         },
         {
             "type": "Select",
+            "name": "JellyfinUser",
+            "caption": "Jellyfin user",
+            "width": "400px",
+            "visible": false,
+            "options": []
+        },
+        {
+            "type": "Label",
+            "name": "JellyfinUserHint",
+            "visible": false,
+            "caption": "Libraries, watched state and „Continue“ of this user. Save the API key first, then reopen this form."
+        },
+        {
+            "type": "Select",
             "name": "PlayerID",
-            "caption": "Player (TV / box with Plex app)",
+            "caption": "Player (TV / box with Plex or Jellyfin app)",
             "width": "400px",
             "options": []
         },
         {
             "type": "Label",
-            "caption": "The list shows the players of the Plex account. Save the token first, then reopen this form."
+            "caption": "The list shows the players (Plex account or Jellyfin devices). Save the token / API key first, then reopen this form."
         },
         {
             "type": "ExpansionPanel",
@@ -41,14 +85,14 @@
                     "onChange": "IPS_RequestAction($id, 'PowerModeChanged', $PowerMode);",
                     "options": [
                         { "caption": "Not at all (player is always ready)", "value": 0 },
-                        { "caption": "LG webOS module (switch on + start Plex app)", "value": 1 },
+                        { "caption": "LG webOS module (switch on + start Plex/Jellyfin app)", "value": 1 },
                         { "caption": "Switch variable (RequestAction true)", "value": 2 },
                         { "caption": "Script", "value": 3 },
                         { "caption": "Wake-on-LAN (no additional module needed)", "value": 4 },
-                        { "caption": "LG webOS built in (switch on + start Plex app, no additional module)", "value": 5 },
-                        { "caption": "Samsung Tizen built in (switch on + start Plex app)", "value": 6 },
-                        { "caption": "Sony Bravia built in (switch on + start Plex app)", "value": 7 },
-                        { "caption": "Roku TV built in (switch on + start Plex app)", "value": 8 }
+                        { "caption": "LG webOS built in (switch on + start Plex/Jellyfin app, no additional module)", "value": 5 },
+                        { "caption": "Samsung Tizen built in (switch on + start Plex/Jellyfin app)", "value": 6 },
+                        { "caption": "Sony Bravia built in (switch on + start Plex/Jellyfin app)", "value": 7 },
+                        { "caption": "Roku TV built in (switch on + start Plex/Jellyfin app)", "value": 8 }
                     ]
                 },
                 {
@@ -240,6 +284,35 @@
                             "maximum": 300
                         }
                     ]
+                },
+                {
+                    "type": "Label",
+                    "caption": "Optional Jellyfin: if nothing is playing via Plex, the tile shows the Jellyfin session of the device (API key: Jellyfin Dashboard › API keys)."
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "ValidationTextBox",
+                            "name": "JellyfinURL",
+                            "caption": "Jellyfin address (e.g. http://192.168.1.10:8096)"
+                        },
+                        {
+                            "type": "PasswordTextBox",
+                            "name": "JellyfinKey",
+                            "caption": "Jellyfin API key"
+                        },
+                        {
+                            "type": "ValidationTextBox",
+                            "name": "JellyfinDevice",
+                            "caption": "Device name contains (e.g. LG)"
+                        },
+                        {
+                            "type": "Button",
+                            "caption": "Test Jellyfin",
+                            "onClick": "echo PLEXMT_TestJellyfin($id);"
+                        }
+                    ]
                 }
             ]
         },
@@ -357,7 +430,8 @@
         { "code": 104, "icon": "inactive", "caption": "Please enter server address and Plex token." },
         { "code": 201, "icon": "error", "caption": "Please select a player." },
         { "code": 202, "icon": "error", "caption": "The PIN must have exactly 4 digits." },
-        { "code": 206, "icon": "error", "caption": "Sony Bravia: please enter the pre-shared key." },
+        { "code": 207, "icon": "error", "caption": "Jellyfin: please select the user." },
+        { "code": 206,"icon": "error", "caption": "Sony Bravia: please enter the pre-shared key." },
         { "code": 205,"icon": "error", "caption": "Built-in TV control: please enter the IP address of the TV." },
         { "code": 204,"icon": "error", "caption": "Wake-on-LAN: please enter a valid MAC address." },
         { "code": 203,"icon": "error", "caption": "Libraries are marked „PIN required“ but no PIN is set – they stay locked." }
