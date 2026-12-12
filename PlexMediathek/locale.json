@@ -75,6 +75,7 @@
             "Player (TV / box with Plex or Jellyfin app)": "Player (TV / Box mit Plex- oder Jellyfin-App)",
             "The list shows the players (Plex account or Jellyfin devices). Save the token / API key first, then reopen this form.": "Die Liste zeigt die Player (Plex-Konto bzw. Jellyfin-Geräte). Zuerst Token bzw. API-Schlüssel speichern, dann das Formular neu öffnen.",
             "Jellyfin: please select the user.": "Jellyfin: bitte den Benutzer auswählen.",
+            "The WebHook path is already used by another instance – please enter another one (Display › WebHook).": "Der WebHook-Pfad wird schon von einer anderen Instanz benutzt – bitte einen anderen eintragen (Anzeige › WebHook).",
             "%d server(s) found – please select one.": "%d Server gefunden – bitte einen auswählen.",
             "No server found.": "Kein Server gefunden.",
             "Jellyfin server not reachable or API key wrong.": "Jellyfin-Server nicht erreichbar oder API-Schlüssel falsch.",

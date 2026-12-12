@@ -1,8 +1,8 @@
-# Plex Mediathek for IP-Symcon
+# Plex / Jellyfin Mediathek for IP-Symcon
 
-Browse the libraries of a **Plex Media Server** (NAS, PC, Docker) with covers in the Symcon tile visualization and **play a movie or an
-episode on your TV** with one tap – on any Plex player (LG, Samsung, Sony, Fire TV, Apple TV, Shield …). If the TV is off, the module
-switches it on first and starts the Plex app. **Deutsch:** [README.de.md](README.de.md)
+Browse the libraries of a **Plex Media Server** or **Jellyfin server** (NAS, PC, Docker) with covers in the Symcon tile visualization and
+**play a movie or an episode on your TV** with one tap – on any Plex or Jellyfin player (LG, Samsung, Sony, Fire TV, Apple TV, Shield …).
+If the TV is off, the module switches it on first and starts the app. **Deutsch:** [README.de.md](README.de.md)
 
 ![Library](docs/mediathek.png)
 
@@ -10,7 +10,8 @@ switches it on first and starts the Plex app. **Deutsch:** [README.de.md](README
 
 ## Features
 
-* Title row “Library on *server* with *TV*” (names from Plex or freely selectable)
+* **Plex or Jellyfin** as server; button **“Search servers in the network”** finds both automatically
+* Title row “Library on *server* with *TV*” (names from the server or freely selectable)
 * Libraries as groups and categories (e.g. “Movies Kids” → **Movies › Kids**), order and visibility per library
 * Cover grid with search, sorting (A–Z, newest, year, rating), “Unwatched” filter, check mark for watched titles and progress bar
 * Large **detail dialog** with background art, summary, age rating, duration, rating, resolution, audio, genre, director and cast;
@@ -30,19 +31,34 @@ switches it on first and starts the Plex app. **Deutsch:** [README.de.md](README
 ## Requirements
 
 * IP-Symcon 8.1 or newer (tile visualization)
-* Plex Media Server in the local network and a **Plex token**
-* A Plex player that allows remote control (Plex app on a smart TV or streaming box, signed in with the same Plex account)
+* Plex Media Server with a **Plex token** or Jellyfin server (10.8+) with an **API key** in the local network
+* A player that allows remote control: Plex app (signed in with the same Plex account) or Jellyfin app on a smart TV or box
 
 ## Setup
 
 1. Install the module from the Module Store and create an instance **Plex Mediathek**.
-2. Enter the server address (e.g. `http://192.168.1.10:32400`) and the **Plex token** (see below), apply, reopen the form.
+2. **“Search servers in the network”** and pick the server found (or enter server type and address by hand, e.g.
+   `http://192.168.1.10:32400` for Plex, `http://192.168.1.10:8096` for Jellyfin).
+   Then enter the **Plex token** (see below) or the **Jellyfin API key**, apply, reopen the form.
+   With Jellyfin select the **user** whose libraries and watched state are shown.
 3. Select the **player** and choose under “Switching on the TV” how the TV is switched on
    (LG webOS: select the device, the app ID of Plex is `cdp-30`).
 4. Optional: under “Libraries and PIN” set order, visibility and “PIN required” and enter a 4-digit PIN.
 5. “Test connection” and place the instance as a tile in the tile visualization.
 
 The page can also be opened directly in a browser: `http://<symcon>:3777/hook/plexmediathek`.
+
+## Jellyfin
+
+* **API key:** open Jellyfin in a browser › Dashboard (administration) › **API keys** › **+** › name e.g. “Symcon” › copy the key into
+  the field “Jellyfin API key”.
+* **User:** after saving the key reopen the form and select the user (e.g. “Kids” shows only their libraries).
+* **Player:** the list shows all devices that have been connected to Jellyfin (e.g. “LG Smart TV – Jellyfin Web”). For playback the
+  Jellyfin app on the TV must be running and signed in – with the built-in TV control the module starts it
+  (LG: `org.jellyfin.webos`, Samsung: `AprZAARz4r.Jellyfin`, Sony/Roku: from the app list).
+* PIN protection, series, continue watching, “Now playing” and announcements work like with Plex.
+* If you use Plex **and** Jellyfin, create two instances (different WebHook paths, e.g. `/hook/jellyfinmediathek`).
+  A Plex instance can additionally show a Jellyfin server in “Now playing” (Display › Jellyfin address, API key, device name).
 
 ## Plex token and server address – step by step
 

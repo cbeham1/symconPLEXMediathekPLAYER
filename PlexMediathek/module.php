@@ -107,8 +107,9 @@ class PlexMediathek extends IPSModuleStrict
         $this->SetTimerInterval('NowPlaying', $nowPlaying ? max(5, $this->ReadPropertyInteger('NowPlayingInterval')) * 1000 : 0);
 
         $this->RegisterMessage(0, IPS_KERNELSTARTED);
+        $hookOk = true;
         if (IPS_GetKernelRunlevel() === KR_READY) {
-            $this->UpdateHook();
+            $hookOk = $this->UpdateHook();
             $this->ScheduleCovers();
         }
 
@@ -119,6 +120,8 @@ class PlexMediathek extends IPSModuleStrict
             $this->SetStatus(202);
         } elseif ($pin === '' && preg_match('/"locked"\s*:\s*true/', $this->ReadPropertyString('Libraries'))) {
             $this->SetStatus(203);
+        } elseif (!$hookOk) {
+            $this->SetStatus(208);
         } elseif ($this->JF() && $this->ReadPropertyString('JellyfinUser') === '') {
             $this->SetStatus(207);
         } elseif ($this->ReadPropertyString('PlayerID') === '') {
@@ -2325,16 +2328,26 @@ class PlexMediathek extends IPSModuleStrict
         return $p;
     }
 
-    /** Registers the hook at the WebHook control (and removes a previously used path of this instance). */
-    private function UpdateHook(): void
+    /**
+     * Registers the hook at the WebHook control (and removes a previously used path of this instance).
+     * Returns false if the path already belongs to another existing instance – that hook is never taken over.
+     */
+    private function UpdateHook(): bool
     {
         $ids = IPS_GetInstanceListByModuleID('{015A6EB8-D6E5-4B93-B496-0D3F77AE9FE1}');
         if (count($ids) === 0) {
-            return;
+            return true;
         }
         $old = $this->ReadAttributeString('RegisteredHook');
         $new = $this->HookPath();
         $hooks = json_decode((string)IPS_GetProperty($ids[0], 'Hooks'), true) ?: [];
+        foreach ($hooks as $h) {
+            $target = (int)($h['TargetID'] ?? 0);
+            if ($h['Hook'] === $new && $target !== $this->InstanceID && $target > 0 && IPS_ObjectExists($target)) {
+                $this->SendDebug('Hook', "$new belongs to #$target – not taken over", 0);
+                return false;
+            }
+        }
         $result = [];
         $found = false;
         foreach ($hooks as $h) {
@@ -2357,6 +2370,7 @@ class PlexMediathek extends IPSModuleStrict
             IPS_ApplyChanges($ids[0]);
         }
         $this->WriteAttributeString('RegisteredHook', $new);
+        return true;
     }
 
     private function Frame(): string

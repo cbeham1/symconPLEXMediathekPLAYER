@@ -1,8 +1,9 @@
-# Plex Mediathek für IP-Symcon
+# Plex / Jellyfin Mediathek für IP-Symcon
 
-Die Bibliotheken eines **Plex Media Servers** (NAS, PC, Docker) mit Covern in der Kachel-Visualisierung durchsuchen und einen Film oder
-eine Serienfolge mit einem Fingertipp **am Fernseher abspielen** – auf jedem Plex-Player (LG, Samsung, Sony, Fire TV, Apple TV, Shield …).
-Ist der Fernseher aus, schaltet das Modul ihn vorher ein und startet die Plex-App. **English:** [README.md](README.md)
+Die Bibliotheken eines **Plex Media Servers** oder **Jellyfin-Servers** (NAS, PC, Docker) mit Covern in der Kachel-Visualisierung
+durchsuchen und einen Film oder eine Serienfolge mit einem Fingertipp **am Fernseher abspielen** – auf jedem Plex- bzw. Jellyfin-Player
+(LG, Samsung, Sony, Fire TV, Apple TV, Shield …). Ist der Fernseher aus, schaltet das Modul ihn vorher ein und startet die App.
+**English:** [README.md](README.md)
 
 ![Mediathek](docs/mediathek.png)
 
@@ -10,7 +11,8 @@ Ist der Fernseher aus, schaltet das Modul ihn vorher ein und startet die Plex-Ap
 
 ## Funktionen
 
-* Titelzeile „Mediathek auf *Server* mit *Fernseher*“ (Namen aus Plex oder frei wählbar)
+* **Plex oder Jellyfin** als Server wählbar; Knopf **„Server im Netzwerk suchen“** findet beide automatisch
+* Titelzeile „Mediathek auf *Server* mit *Fernseher*“ (Namen vom Server oder frei wählbar)
 * Bibliotheken als Gruppen und Kategorien (z. B. „Filme Kinder“ → **Filme › Kinder**), Reihenfolge und Anzeige je Bibliothek einstellbar
 * Cover-Raster mit Suche, Sortierung (A–Z, neueste, Jahr, Bewertung), Filter „Ungesehen“, Häkchen für Gesehenes und Fortschrittsbalken
 * Großes **Detailfenster** mit Hintergrundbild, Inhalt, FSK, Laufzeit, Bewertung, Auflösung, Ton, Genre, Regie und Darsteller;
@@ -30,19 +32,34 @@ Ist der Fernseher aus, schaltet das Modul ihn vorher ein und startet die Plex-Ap
 ## Voraussetzungen
 
 * IP-Symcon ab 8.1 (Kachel-Visualisierung)
-* Plex Media Server im lokalen Netz und ein **Plex-Token**
-* Ein Plex-Player, der Fernsteuerung erlaubt (Plex-App auf Smart-TV oder Streaming-Box, angemeldet mit demselben Plex-Konto)
+* Plex Media Server mit **Plex-Token** oder Jellyfin-Server (ab 10.8) mit **API-Schlüssel** im lokalen Netz
+* Ein Player, der Fernsteuerung erlaubt: Plex-App (angemeldet mit demselben Plex-Konto) bzw. Jellyfin-App auf Smart-TV oder Box
 
 ## Einrichtung
 
 1. Modul über den Module Store installieren, Instanz **Plex Mediathek** anlegen.
-2. Server-Adresse (z. B. `http://192.168.1.10:32400`) und **Plex-Token** eintragen (Anleitung siehe unten), übernehmen, Formular neu öffnen.
+2. **„Server im Netzwerk suchen“** und den gefundenen Server wählen (oder Servertyp und Adresse von Hand eintragen, z. B.
+   `http://192.168.1.10:32400` für Plex, `http://192.168.1.10:8096` für Jellyfin).
+   Dann **Plex-Token** (Anleitung siehe unten) bzw. **Jellyfin-API-Schlüssel** eintragen, übernehmen, Formular neu öffnen.
+   Bei Jellyfin den **Benutzer** wählen, dessen Bibliotheken und Gesehen-Status angezeigt werden.
 3. **Player** auswählen und unter „TV einschalten“ festlegen, wie der Fernseher eingeschaltet wird
    (siehe [Fernseher einschalten](#fernseher-einschalten); bei LG webOS: Gerät wählen, App-ID von Plex ist `cdp-30`).
 4. Optional unter „Bibliotheken und PIN“ Reihenfolge, Anzeige und „PIN nötig“ setzen und eine 4-stellige PIN eintragen.
 5. „Verbindung testen“ und die Instanz als Kachel in die Kachel-Visualisierung legen.
 
 Die Seite ist auch direkt im Browser erreichbar: `http://<symcon>:3777/hook/plexmediathek`.
+
+## Jellyfin
+
+* **API-Schlüssel:** Jellyfin im Browser öffnen › Dashboard (Administration) › **API-Schlüssel** › **+** › Name z. B. „Symcon“ ›
+  den angezeigten Schlüssel ins Feld „Jellyfin-API-Schlüssel“ kopieren.
+* **Benutzer:** nach dem Speichern des Schlüssels Formular neu öffnen und den Benutzer wählen (z. B. „Kinder“ zeigt nur dessen Bibliotheken).
+* **Player:** die Liste zeigt alle Geräte, die schon einmal mit Jellyfin verbunden waren (z. B. „LG Smart TV – Jellyfin Web“).
+  Zum Abspielen muss die Jellyfin-App am TV laufen und angemeldet sein – das Modul startet sie bei der eingebauten TV-Steuerung selbst
+  (LG: `org.jellyfin.webos`, Samsung: `AprZAARz4r.Jellyfin`, Sony/Roku: aus der App-Liste).
+* PIN-Schutz, Serien, Weiterschauen, „Jetzt läuft“ und Durchsagen funktionieren wie bei Plex.
+* Wer Plex **und** Jellyfin nutzt, legt zwei Instanzen an (unterschiedliche WebHook-Pfade, z. B. `/hook/jellyfinmediathek`).
+  Bei einer Plex-Instanz kann „Jetzt läuft“ zusätzlich einen Jellyfin-Server anzeigen (Anzeige › Jellyfin-Adresse, API-Schlüssel, Gerätename).
 
 ## Plex-Token und Server-Adresse – Schritt für Schritt
 
