@@ -34,14 +34,43 @@ switches it on first and starts the Plex app. **Deutsch:** [README.de.md](README
 ## Setup
 
 1. Install the module from the Module Store and create an instance **Plex Mediathek**.
-2. Enter the server address (e.g. `http://192.168.1.10:32400`) and the **Plex token**, apply, reopen the form.
-   Token: Plex Web › any title › ⋯ › Get Info › View XML – the value of `X-Plex-Token` in the address.
+2. Enter the server address (e.g. `http://192.168.1.10:32400`) and the **Plex token** (see below), apply, reopen the form.
 3. Select the **player** and choose under “Switching on the TV” how the TV is switched on
    (LG webOS: select the device, the app ID of Plex is `cdp-30`).
 4. Optional: under “Libraries and PIN” set order, visibility and “PIN required” and enter a 4-digit PIN.
 5. “Test connection” and place the instance as a tile in the tile visualization.
 
 The page can also be opened directly in a browser: `http://<symcon>:3777/hook/plexmediathek`.
+
+## Plex token and server address – step by step
+
+The **Plex token** is a kind of password that lets Symcon access your Plex server. To find it (2 minutes, best on a PC):
+
+1. Open **https://app.plex.tv** in a browser and sign in with your Plex account (or `http://<IP-of-your-NAS>:32400/web`).
+2. Choose a library on the left (e.g. “Movies”) and **click any movie** so that its detail page is open.
+3. Click the **three dots “⋯”** (More) → **“Get Info”**.
+4. Click **“View XML”** at the bottom left. A new tab with a lot of text opens – the text does not matter.
+5. Click into the **address bar** of that tab. At the very end there is something like `…&X-Plex-Token=AbCdEf12345-gHiJkL_mN`.
+6. Copy **only the characters after `X-Plex-Token=`** (usually about 20 characters, up to the end or the next `&`).
+7. In Symcon open the instance **Plex Mediathek**, paste the token into **“Plex token”**, click **“Apply”**, close and
+   reopen the form, then **“Test connection”**.
+
+**Server address:** `http://` + IP address of the device running Plex Media Server (NAS, PC) + `:32400`,
+e.g. `http://192.168.1.10:32400`. You can see the IP in the address bar from step 5 or in your router / NAS.
+
+**Good to know:** the token is like a password – do not share it or show it in forums or screenshots. If you change your
+Plex password or sign out “of all devices”, the token becomes invalid – just get a new one. If no player appears in the
+form, open the Plex app on the TV (same Plex account) and reopen the form.
+
+## Announcements and messages
+
+- **Infodurchsagen** (announcement modules): the instance offers `PLEXMT_GetAnnouncement` and is found automatically.
+  It announces (info) titles added in the last 24 h – only from visible libraries **without PIN** –, for “now” what is
+  playing on the TV, and as a notice “The Plex server … is not reachable.”
+- **Meldungszentrale Visu:** under “Announcements and messages” switch on **“Use Meldungszentrale for status and error
+  messages”** and choose a message list. Status messages (“Playing on TV: …”, category info) and errors (TV does not
+  switch on, player not reachable, category error) are written there; categories and display duration are adjustable.
+  If the module is not installed, the option is greyed out.
 
 Scripts for switching on / starting the app receive `$_IPS['ACTION']` (`PowerOn` / `StartPlex`) and `$_IPS['INSTANCE']`.
 
@@ -53,6 +82,7 @@ Scripts for switching on / starting the app receive `$_IPS['ACTION']` (`PowerOn`
 | `PLEXMT_Command(int $id, string $Command)` | `play`, `pause`, `stop`, `skipNext`, `skipPrevious`, `stepForward`, `stepBack` |
 | `PLEXMT_PreloadCovers(int $id)` | Loads all missing covers into the cache |
 | `PLEXMT_TestConnection(int $id)` | Checks server and player |
+| `PLEXMT_GetAnnouncement(int $id, string $Context)` | Announcement interface v1 (JSON `{"version":1,"source",…,"items":[{"topic","text","severity","reason"}]}`) |
 
 ## Donate
 

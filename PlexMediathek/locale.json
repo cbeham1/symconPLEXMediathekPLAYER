@@ -103,7 +103,33 @@
             "Please enter server address and Plex token.": "Bitte Server-Adresse und Plex-Token eingeben.",
             "Please select a player.": "Bitte einen Player auswählen.",
             "The PIN must have exactly 4 digits.": "Die PIN muss genau 4 Ziffern haben.",
-            "Libraries are marked „PIN required“ but no PIN is set – they stay locked.": "Bibliotheken sind auf „PIN nötig“ gesetzt, aber keine PIN eingetragen – sie bleiben gesperrt."
+            "Libraries are marked „PIN required“ but no PIN is set – they stay locked.": "Bibliotheken sind auf „PIN nötig“ gesetzt, aber keine PIN eingetragen – sie bleiben gesperrt.",
+
+            "Plex server": "Plex-Server",
+            "The Plex server %s is not reachable.": "Der Plex-Server %s ist nicht erreichbar.",
+            "Now playing on the TV: %s.": "Am Fernseher läuft gerade %s.",
+            "a title from a protected library": "ein Titel aus einer geschützten Bibliothek",
+            "the movie %s": "der Film %s",
+            "%d movies, including %s": "%d Filme, darunter %s",
+            "%s and %d more series": "%s und %d weiteren Serien",
+            "one new episode of %2$s": "eine neue Folge von %2$s",
+            "%1$d new episodes of %2$s": "%1$d neue Folgen von %2$s",
+            "New in Plex: %s.": "Neu in Plex: %s.",
+            "and": "und",
+            "TV could not be switched on (%s).": "Der Fernseher ließ sich nicht einschalten (%s).",
+            "%s could not be played: Plex play queue failed (HTTP %d).": "%s konnte nicht abgespielt werden: Plex-Warteschlange fehlgeschlagen (HTTP %d).",
+            "%s could not be played: player on the TV not reachable.": "%s konnte nicht abgespielt werden: Player am Fernseher nicht erreichbar.",
+            "Announcements and messages": "Durchsagen und Meldungen",
+            "Announcement modules (e.g. „Infodurchsagen“) find this instance automatically (PLEXMT_GetAnnouncement).": "Durchsage-Module (z. B. „Infodurchsagen“) finden diese Instanz automatisch (PLEXMT_GetAnnouncement).",
+            "Announce new titles (not from PIN-protected libraries)": "Neue Titel ansagen (nicht aus PIN-geschützten Bibliotheken)",
+            "New = added in the last": "Neu = hinzugefügt in den letzten",
+            "Announce what is playing on the TV (only for „now“)": "Ansagen, was am TV läuft (nur bei „jetzt“)",
+            "Use Meldungszentrale for status and error messages": "Meldungszentrale für Status- und Fehlermeldungen nutzen",
+            "Module „Meldungszentrale Visu“ is not installed (Module Store).": "Modul „Meldungszentrale Visu“ ist nicht installiert (Module Store).",
+            "Message list": "Meldungsliste",
+            "Category for status messages (playing on TV)": "Kategorie für Statusmeldungen (läuft am TV)",
+            "Category for errors (TV does not switch on, player not reachable)": "Kategorie für Fehler (TV geht nicht an, Player nicht erreichbar)",
+            "Display duration (0 = until confirmed)": "Anzeigedauer (0 = bis zur Bestätigung)"
         }
     }
 }

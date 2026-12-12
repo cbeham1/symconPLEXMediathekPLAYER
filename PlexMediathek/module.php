@@ -15,7 +15,8 @@ class PlexMediathek extends IPSModuleStrict
 {
     private const LIST_MAX_AGE = 600;      // s
     private const SECTIONS_MAX_AGE = 3600; // s
-    private const COMMANDS = ['play', 'pause', 'stop', 'skipNext', 'skipPrevious', 'stepForward', 'stepBack'];
+    private const MESSAGE_LIST = '{FC797F57-A6D7-4515-A937-4C2678FB9B57}'; // Meldungszentrale Visu – Message List
+    private const COMMANDS =['play', 'pause', 'stop', 'skipNext', 'skipPrevious', 'stepForward', 'stepBack'];
 
     public function Create(): void
     {
@@ -45,6 +46,15 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterPropertyString('DefaultSort', 't');
         $this->RegisterPropertyInteger('CoverHour', 4);
         $this->RegisterPropertyBoolean('HTMLBox', false);
+        // Announcements (Infodurchsagen) and messages (Meldungszentrale)
+        $this->RegisterPropertyBoolean('AnnounceNew', true);
+        $this->RegisterPropertyInteger('AnnounceHours', 24);
+        $this->RegisterPropertyBoolean('AnnouncePlaying', true);
+        $this->RegisterPropertyBoolean('MessageEnabled', false);
+        $this->RegisterPropertyInteger('MessageList', 0);
+        $this->RegisterPropertyInteger('StatusCategory', -1);
+        $this->RegisterPropertyInteger('ErrorCategory', 1);
+        $this->RegisterPropertyInteger('MessageHours', 24);
 
         $this->RegisterAttributeString('Sections', '');
         $this->RegisterAttributeString('ServerInfo', '');
@@ -116,6 +126,11 @@ class PlexMediathek extends IPSModuleStrict
                 $this->UpdateFormField('PowerScript', 'visible', $mode === 3);
                 $this->UpdateFormField('AppScript', 'visible', $mode !== 1);
                 return;
+            case 'MessageEnabledChanged':
+                foreach (['MessageList', 'StatusCategory', 'ErrorCategory', 'MessageHours'] as $field) {
+                    $this->UpdateFormField($field, 'visible', (bool)$Value && IPS_ModuleExists(self::MESSAGE_LIST));
+                }
+                return;
             case 'PlayAsync':
                 $d = json_decode((string)$Value, true);
                 $this->Play((string)($d['k'] ?? ''), (bool)($d['f'] ?? false));
@@ -142,7 +157,9 @@ class PlexMediathek extends IPSModuleStrict
         foreach ($this->Sections(true) as $s) {
             $libraries[] = ['key' => $s['k'], 'title' => $s['titel'], 'order' => $s['pos'], 'show' => $s['show'], 'locked' => $s['lock']];
         }
-        $walk = function (array &$elements) use (&$walk, $mode, $players, $libraries): void {
+        $mzInstalled = IPS_ModuleExists(self::MESSAGE_LIST);
+        $mzOn = $mzInstalled && $this->ReadPropertyBoolean('MessageEnabled');
+        $walk = function (array &$elements) use (&$walk, $mode, $players, $libraries, $mzInstalled, $mzOn): void {
             foreach ($elements as &$e) {
                 $name = $e['name'] ?? '';
                 if ($name === 'PlayerID') {
@@ -155,6 +172,12 @@ class PlexMediathek extends IPSModuleStrict
                     $e['visible'] = $mode === 3;
                 } elseif ($name === 'AppScript') {
                     $e['visible'] = $mode !== 1;
+                } elseif ($name === 'MessageEnabled') {
+                    $e['enabled'] = $mzInstalled;
+                } elseif ($name === 'MessageMissing') {
+                    $e['visible'] = !$mzInstalled;
+                } elseif (in_array($name, ['MessageList', 'StatusCategory', 'ErrorCategory', 'MessageHours'], true)) {
+                    $e['visible'] = $mzOn;
                 } elseif ($name === 'PageLink') {
                     $e['caption'] = $this->Translate('Page') . ': http://<symcon>:3777' . $this->HookPath();
                 }
@@ -214,6 +237,7 @@ class PlexMediathek extends IPSModuleStrict
             $queue = (int)(json_decode($b, true)['MediaContainer']['playQueueID'] ?? 0);
             if ($c !== 200 || $queue === 0) {
                 $this->State(sprintf($this->Translate('Plex play queue failed (HTTP %d)'), $c), false);
+                $this->Message(sprintf($this->Translate('%s could not be played: Plex play queue failed (HTTP %d).'), $name, $c));
                 return false;
             }
             $this->State(sprintf($this->Translate('Starting on TV: %s'), $name), true);
@@ -235,6 +259,7 @@ class PlexMediathek extends IPSModuleStrict
                 [$c, $b] = $this->Plex('/player/playback/playMedia?' . $q, 'GET', true, 10);
                 if ($c === 200) {
                     $this->State(sprintf($this->Translate('Playing on TV: %s'), $name), false);
+                    $this->Message(sprintf($this->Translate('Playing on TV: %s'), $name), false);
                     $this->SendDebug('Play', "$name (attempt $try)", 0);
                     return true;
                 }
@@ -243,6 +268,7 @@ class PlexMediathek extends IPSModuleStrict
             }
             $this->State($this->Translate('Player not reachable – is the Plex app open?'), false);
             $this->LogMessage('playMedia failed: ' . $last, KL_WARNING);
+            $this->Message(sprintf($this->Translate('%s could not be played: player on the TV not reachable.'), $name));
             return false;
         } finally {
             IPS_SemaphoreLeave('PLEXMT_Play_' . $this->InstanceID);
@@ -257,6 +283,37 @@ class PlexMediathek extends IPSModuleStrict
         }
         [$c] = $this->Plex('/player/playback/' . $Command . '?type=video&commandID=' . time(), 'GET', true);
         return $c === 200;
+    }
+
+    /**
+     * Announcement interface v1 for announcement modules (e.g. "Infodurchsagen"):
+     * {"version":1,"source":…,"items":[{"topic","text","severity","reason"}]}.
+     * New titles of the visible, not PIN-protected libraries (info), what is playing on the TV (info, only for "now")
+     * and server not reachable (notice). $Context: morning, noon, evening, now.
+     */
+    public function GetAnnouncement(string $Context): string
+    {
+        $items = [];
+        $server = $this->ReadPropertyString('ServerTitle') ?: ($this->ServerInfo()['name'] ?? 'Plex');
+        if ($this->ReadPropertyString('Token') === '' || $this->PlexJson('/') === null) {
+            $items[] = ['topic' => 'server', 'severity' => 1, 'reason' => $this->Translate('Plex server'),
+                'text' => sprintf($this->Translate('The Plex server %s is not reachable.'), $server)];
+        } else {
+            if ($this->ReadPropertyBoolean('AnnouncePlaying') && $Context === 'now') {
+                $playing = $this->NowPlaying();
+                if ($playing !== '') {
+                    $items[] = ['topic' => 'playing', 'severity' => 0, 'reason' => '',
+                        'text' => sprintf($this->Translate('Now playing on the TV: %s.'), $playing)];
+                }
+            }
+            if ($this->ReadPropertyBoolean('AnnounceNew')) {
+                $text = $this->NewTitles(max(1, $this->ReadPropertyInteger('AnnounceHours')));
+                if ($text !== '') {
+                    $items[] = ['topic' => 'new', 'severity' => 0, 'reason' => '', 'text' => $text];
+                }
+            }
+        }
+        return (string)json_encode(['version' => 1, 'source' => IPS_GetName($this->InstanceID), 'items' => $items], JSON_UNESCAPED_UNICODE);
     }
 
     /** Downloads all missing covers into the cache and removes outdated ones. */
@@ -558,6 +615,7 @@ class PlexMediathek extends IPSModuleStrict
             if ($var > 0 && !GetValue($var)) {
                 $this->State($this->Translate('TV could not be switched on'), false);
                 $this->LogMessage('TV not switched on', KL_WARNING);
+                $this->Message(sprintf($this->Translate('TV could not be switched on (%s).'), $name));
                 return;
             }
             sleep($var > 0 ? 3 : 10);
@@ -807,6 +865,113 @@ class PlexMediathek extends IPSModuleStrict
         }
         $d = json_decode($this->ReadAttributeString('Pins'), true) ?: [];
         return isset($d['tok'][$t]) && $d['tok'][$t] > time();
+    }
+
+    // ------------------------------------------------------------------ Announcements and messages
+
+    /** Title playing on the selected player ('' if nothing). */
+    private function NowPlaying(): string
+    {
+        $mc = $this->PlexJson('/status/sessions');
+        foreach ($mc['Metadata'] ?? [] as $m) {
+            if (($m['Player']['machineIdentifier'] ?? '') !== $this->ReadPropertyString('PlayerID')) {
+                continue;
+            }
+            if ($this->Locked((string)($m['librarySectionID'] ?? ''))) {
+                return $this->Translate('a title from a protected library');
+            }
+            if (($m['type'] ?? '') === 'episode') {
+                return sprintf('%s, %s', $m['grandparentTitle'] ?? '', $m['title'] ?? '');
+            }
+            return (string)($m['title'] ?? '');
+        }
+        return '';
+    }
+
+    /** Sentence about titles added in the last $hours (visible, not PIN-protected libraries only); '' if none. */
+    private function NewTitles(int $hours): string
+    {
+        $mc = $this->PlexJson('/library/recentlyAdded?X-Plex-Container-Start=0&X-Plex-Container-Size=100');
+        if ($mc === null) {
+            return '';
+        }
+        $since = time() - $hours * 3600;
+        $allowed = [];
+        foreach ($this->Sections() as $s) {
+            if (!$s['lock']) {
+                $allowed[$s['k']] = true;
+            }
+        }
+        $movies = [];
+        $shows = [];
+        $episodes = 0;
+        foreach ($mc['Metadata'] ?? [] as $m) {
+            if ((int)($m['addedAt'] ?? 0) < $since || !isset($allowed[(string)($m['librarySectionID'] ?? '')])) {
+                continue;
+            }
+            switch ($m['type'] ?? '') {
+                case 'movie':
+                    $movies[] = (string)$m['title'];
+                    break;
+                case 'season':
+                    $shows[(string)($m['parentTitle'] ?? '')] = true;
+                    $episodes += (int)($m['leafCount'] ?? 0);
+                    break;
+                case 'episode':
+                    $shows[(string)($m['grandparentTitle'] ?? '')] = true;
+                    $episodes++;
+                    break;
+                case 'show':
+                    $shows[(string)($m['title'] ?? '')] = true;
+                    $episodes += (int)($m['leafCount'] ?? 0);
+                    break;
+            }
+        }
+        $movies = array_values(array_unique($movies));
+        $shows = array_keys($shows);
+        $parts = [];
+        if (count($movies) > 0) {
+            $parts[] = count($movies) === 1
+                ? sprintf($this->Translate('the movie %s'), $movies[0])
+                : sprintf($this->Translate('%d movies, including %s'), count($movies), $this->Join(array_slice($movies, 0, 3)));
+        }
+        if (count($shows) > 0) {
+            $names = $this->Join(array_slice($shows, 0, 3));
+            if (count($shows) > 3) {
+                $names = sprintf($this->Translate('%s and %d more series'), implode(', ', array_slice($shows, 0, 3)), count($shows) - 3);
+            }
+            $parts[] = sprintf($this->Translate($episodes === 1 ? 'one new episode of %2$s' : '%1$d new episodes of %2$s'), $episodes, $names);
+        }
+        if (count($parts) === 0) {
+            return '';
+        }
+        return sprintf($this->Translate('New in Plex: %s.'), $this->Join($parts));
+    }
+
+    /** "A", "A and B", "A, B and C" */
+    private function Join(array $list): string
+    {
+        if (count($list) <= 1) {
+            return (string)($list[0] ?? '');
+        }
+        $last = array_pop($list);
+        return implode(', ', $list) . ' ' . $this->Translate('and') . ' ' . $last;
+    }
+
+    /** Status (false) or error (true) message into the message list of "Meldungszentrale Visu" – only if enabled and installed. */
+    private function Message(string $text, bool $error = true): void
+    {
+        $list = $this->ReadPropertyInteger('MessageList');
+        if (!$this->ReadPropertyBoolean('MessageEnabled') || $list <= 0 || !IPS_InstanceExists($list) || !function_exists('MZ_AddMessage')) {
+            return;
+        }
+        $hours = $this->ReadPropertyInteger('MessageHours');
+        try {
+            MZ_AddMessage($list, IPS_GetName($this->InstanceID), $text, $this->ReadPropertyInteger($error ? 'ErrorCategory' : 'StatusCategory'),
+                $hours > 0 ? time() + $hours * 3600 : 0, true, $this->InstanceID);
+        } catch (Throwable $e) {
+            $this->SendDebug('Message', $e->getMessage(), 0);
+        }
     }
 
     // ------------------------------------------------------------------ Helpers

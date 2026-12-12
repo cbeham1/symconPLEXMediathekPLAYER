@@ -34,14 +34,52 @@ Ist der Fernseher aus, schaltet das Modul ihn vorher ein und startet die Plex-Ap
 ## Einrichtung
 
 1. Modul über den Module Store installieren, Instanz **Plex Mediathek** anlegen.
-2. Server-Adresse (z. B. `http://192.168.1.10:32400`) und **Plex-Token** eintragen, übernehmen, Formular neu öffnen.
-   Token: Plex Web › beliebiger Titel › ⋯ › Medien-Info › XML anzeigen – der Wert von `X-Plex-Token` in der Adresse.
+2. Server-Adresse (z. B. `http://192.168.1.10:32400`) und **Plex-Token** eintragen (Anleitung siehe unten), übernehmen, Formular neu öffnen.
 3. **Player** auswählen und unter „TV einschalten“ festlegen, wie der Fernseher eingeschaltet wird
    (bei LG webOS: Gerät wählen, App-ID von Plex ist `cdp-30`).
 4. Optional unter „Bibliotheken und PIN“ Reihenfolge, Anzeige und „PIN nötig“ setzen und eine 4-stellige PIN eintragen.
 5. „Verbindung testen“ und die Instanz als Kachel in die Kachel-Visualisierung legen.
 
 Die Seite ist auch direkt im Browser erreichbar: `http://<symcon>:3777/hook/plexmediathek`.
+
+## Plex-Token und Server-Adresse – Schritt für Schritt
+
+Der **Plex-Token** ist eine Art Passwort, mit dem Symcon auf deinen Plex-Server zugreifen darf. So findest du ihn
+(dauert 2 Minuten, am besten am PC):
+
+1. Im Browser **https://app.plex.tv** öffnen und mit deinem Plex-Konto anmelden
+   (oder direkt `http://<IP-deines-NAS>:32400/web`).
+2. Links eine Bibliothek wählen (z. B. „Filme“) und **irgendeinen Film anklicken**, sodass seine Detailseite offen ist.
+3. Auf die **drei Punkte „⋯“** (Mehr) klicken → **„Medien-Info“** (englisch „Get Info“).
+4. Im Fenster unten links auf **„XML anzeigen“** („View XML“) klicken. Es öffnet sich ein neuer Tab mit viel Text –
+   der Text ist egal.
+5. Oben in die **Adresszeile** dieses Tabs klicken. Ganz am Ende steht etwas wie
+   `…&X-Plex-Token=AbCdEf12345-gHiJkL_mN`.
+6. **Nur die Zeichen nach `X-Plex-Token=`** markieren und kopieren (meist etwa 20 Zeichen, bis zum Ende der Adresse
+   bzw. bis zum nächsten `&`).
+7. In Symcon die Instanz **Plex Mediathek** öffnen, den Token ins Feld **„Plex-Token“** einfügen,
+   **„Übernehmen“** klicken, das Formular schließen und wieder öffnen, dann **„Verbindung testen“**.
+
+**Server-Adresse:** `http://` + IP-Adresse des Geräts, auf dem der Plex Media Server läuft (NAS, PC) + `:32400`,
+z. B. `http://192.168.1.10:32400`. Die IP siehst du in der Adresszeile von Schritt 5 (die Zahlen vor `:32400`)
+oder in deinem Router / NAS.
+
+**Gut zu wissen**
+
+- Der Token ist wie ein Passwort: **nicht weitergeben**, nicht in Foren oder Screenshots zeigen.
+- Änderst du das Plex-Passwort oder meldest dich „auf allen Geräten ab“, wird der Token ungültig – dann einfach neu holen.
+- Erscheint im Formular kein Player: Plex-App am Fernseher öffnen (gleiches Plex-Konto), Formular neu öffnen.
+
+## Infodurchsagen und Meldungszentrale
+
+- **Infodurchsagen:** Die Instanz hat die Durchsage-Schnittstelle `PLEXMT_GetAnnouncement` und wird unter
+  „Quellen suchen“ bzw. „Automatische Quellen“ gefunden. Angesagt werden (Info) neue Titel der letzten 24 h – nur aus
+  sichtbaren Bibliotheken **ohne PIN** – z. B. „Neu in Plex: der Film Arlo & Spot und 26 neue Folgen von Wickie und die
+  starken Männer.“, bei „jetzt“ was gerade am Fernseher läuft, und als Hinweis „Der Plex-Server … ist nicht erreichbar.“
+- **Meldungszentrale Visu:** Unter „Durchsagen und Meldungen“ → **„Meldungszentrale für Status- und Fehlermeldungen
+  nutzen“** einschalten und eine Meldungsliste wählen. Statusmeldungen („Läuft am TV: …“, Kategorie Info) und Fehler
+  (Fernseher geht nicht an, Player nicht erreichbar, Kategorie Fehler) werden dort eingetragen; Kategorien und
+  Anzeigedauer sind einstellbar. Ist das Modul nicht installiert, ist die Option ausgegraut.
 
 Skripte zum Einschalten bzw. App-Starten bekommen `$_IPS['ACTION']` (`PowerOn` / `StartPlex`) und `$_IPS['INSTANCE']`.
 
@@ -53,6 +91,7 @@ Skripte zum Einschalten bzw. App-Starten bekommen `$_IPS['ACTION']` (`PowerOn` /
 | `PLEXMT_Command(int $id, string $Command)` | `play`, `pause`, `stop`, `skipNext`, `skipPrevious`, `stepForward`, `stepBack` |
 | `PLEXMT_PreloadCovers(int $id)` | Alle fehlenden Cover in den Zwischenspeicher laden |
 | `PLEXMT_TestConnection(int $id)` | Server und Player prüfen |
+| `PLEXMT_GetAnnouncement(int $id, string $Context)` | Durchsage-Schnittstelle v1 (JSON `{"version":1,"source",…,"items":[{"topic","text","severity","reason"}]}`) |
 
 ## Spenden
 
