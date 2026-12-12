@@ -15,7 +15,10 @@ class PlexMediathek extends IPSModuleStrict
 {
     private const LIST_MAX_AGE = 600;      // s
     private const SECTIONS_MAX_AGE = 3600; // s
-    private const MESSAGE_LIST = '{FC797F57-A6D7-4515-A937-4C2678FB9B57}'; // Meldungszentrale Visu – Message List
+    private const WEBOS_DEVICE = '{4E7979D8-52BE-43A9-9B4D-BDD8702D67ED}'; // LG WebOS module (optional, only for taking over the pairing)
+    private const LG_PERMISSIONS = ['LAUNCH', 'LAUNCH_WEBAPP', 'APP_TO_APP', 'CLOSE', 'READ_APP_STATUS', 'READ_RUNNING_APPS',
+        'READ_POWER_STATE', 'CONTROL_POWER', 'CONTROL_INPUT_MEDIA_PLAYBACK', 'READ_NETWORK_STATE', 'WRITE_NOTIFICATION_TOAST'];
+    private const MESSAGE_LIST ='{FC797F57-A6D7-4515-A937-4C2678FB9B57}'; // Meldungszentrale Visu – Message List
     private const COMMANDS =['play', 'pause', 'stop', 'skipNext', 'skipPrevious', 'stepForward', 'stepBack'];
 
     public function Create(): void
@@ -32,6 +35,8 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterPropertyInteger('PowerMode', 0);       // 0 none, 1 LG webOS, 2 switch variable, 3 script, 4 Wake-on-LAN
         $this->RegisterPropertyString('WOLMac', '');
         $this->RegisterPropertyString('WOLBroadcast', '255.255.255.255');
+        $this->RegisterPropertyString('LGHost', '');                  // mode 5: built-in LG webOS control
+        $this->RegisterAttributeString('LGClientKey', '');
         $this->RegisterPropertyInteger('WebOSInstance', 0);
         $this->RegisterPropertyString('PlexAppID', 'cdp-30');
         $this->RegisterPropertyInteger('PowerVariable', 0);
@@ -99,8 +104,10 @@ class PlexMediathek extends IPSModuleStrict
             $this->SetStatus(203);
         } elseif ($this->ReadPropertyString('PlayerID') === '') {
             $this->SetStatus(201);
-        } elseif ($this->ReadPropertyInteger('PowerMode') === 4 && $this->MacBytes() === '') {
+        } elseif (in_array($this->ReadPropertyInteger('PowerMode'), [4, 5], true) && $this->MacBytes() === '') {
             $this->SetStatus(204);
+        } elseif ($this->ReadPropertyInteger('PowerMode') === 5 && trim($this->ReadPropertyString('LGHost')) === '') {
+            $this->SetStatus(205);
         } else {
             $this->SetStatus(102);
         }
@@ -129,9 +136,12 @@ class PlexMediathek extends IPSModuleStrict
                 $this->UpdateFormField('PlexAppID', 'visible', $mode === 1);
                 $this->UpdateFormField('PowerScript', 'visible', $mode === 3);
                 $this->UpdateFormField('AppScript', 'visible', $mode !== 1);
-                $this->UpdateFormField('WOLMac', 'visible', $mode === 4);
-                $this->UpdateFormField('WOLBroadcast', 'visible', $mode === 4);
-                $this->UpdateFormField('WOLHint', 'visible', $mode === 4);
+                foreach ($this->PowerFieldVisibility($mode) as $field => $visible) {
+                    $this->UpdateFormField($field, 'visible', $visible);
+                }
+                return;
+            case 'TakeoverWebOS':
+                echo $this->TakeoverWebOS();
                 return;
             case 'MessageEnabledChanged':
                 foreach (['MessageList', 'StatusCategory', 'ErrorCategory', 'MessageHours'] as $field) {
@@ -173,14 +183,11 @@ class PlexMediathek extends IPSModuleStrict
                     $e['options'] = $players;
                 } elseif ($name === 'Libraries') {
                     $e['values'] = $libraries;
-                } elseif ($name === 'WebOSInstance' || $name === 'PlexAppID') {
-                    $e['visible'] = $mode === 1;
-                } elseif ($name === 'PowerScript') {
-                    $e['visible'] = $mode === 3;
-                } elseif ($name === 'AppScript') {
-                    $e['visible'] = $mode !== 1;
-                } elseif (in_array($name, ['WOLMac', 'WOLBroadcast', 'WOLHint'], true)) {
-                    $e['visible'] = $mode === 4;
+                } elseif (array_key_exists($name, $this->PowerFieldVisibility($mode))) {
+                    $e['visible'] = $this->PowerFieldVisibility($mode)[$name];
+                    if ($name === 'LGTakeover') {
+                        $e['enabled'] = count(IPS_ModuleExists(self::WEBOS_DEVICE) ? IPS_GetInstanceListByModuleID(self::WEBOS_DEVICE) : []) > 0;
+                    }
                 } elseif ($name === 'MessageEnabled') {
                     $e['enabled'] = $mzInstalled;
                 } elseif ($name === 'MessageMissing') {
@@ -197,6 +204,79 @@ class PlexMediathek extends IPSModuleStrict
         };
         $walk($form['elements']);
         return (string)json_encode($form);
+    }
+
+    /** Which fields of "Switching on the TV" are visible for a power mode. */
+    private function PowerFieldVisibility(int $mode): array
+    {
+        return [
+            'WebOSInstance' => $mode === 1,
+            'PlexAppID'     => in_array($mode, [1, 5], true),
+            'PowerScript'   => $mode === 3,
+            'AppScript'     => !in_array($mode, [1, 5], true),
+            'WOLMac'        => in_array($mode, [4, 5], true),
+            'WOLBroadcast'  => in_array($mode, [4, 5], true),
+            'WOLHint'       => $mode === 4,
+            'LGHost'        => $mode === 5,
+            'LGHint'        => $mode === 5,
+            'LGButtons'     => $mode === 5,
+            'LGTakeover'    => $mode === 5,
+        ];
+    }
+
+    /**
+     * Built-in LG webOS control: pairs Symcon with the TV. The TV must be on; confirm the request on the TV within 60 s.
+     * Returns a readable result (form button).
+     */
+    public function PairTV(): string
+    {
+        $s = $this->LGConnect();
+        if ($s === null) {
+            return $this->Translate('TV not reachable – is it switched on and is the IP address right?');
+        }
+        $ok = $this->LGRegister($s, 60);
+        fclose($s);
+        return $ok ? $this->Translate('Paired with the TV.') : $this->Translate('Pairing failed or declined on the TV.');
+    }
+
+    /** Built-in LG webOS control: checks the connection and shows the app in the foreground. */
+    public function TestTV(): string
+    {
+        $s = $this->LGConnect();
+        if ($s === null) {
+            return $this->Translate('TV not reachable (off or wrong IP address).');
+        }
+        if (!$this->LGRegister($s, 0)) {
+            fclose($s);
+            return $this->Translate('TV reachable but not paired – please „Pair with TV“.');
+        }
+        $app = $this->LGRequest($s, 'ssap://com.webos.applicationManager/getForegroundAppInfo');
+        fclose($s);
+        return sprintf($this->Translate('TV connected. App in the foreground: %s'), (string)($app['appId'] ?? '?'));
+    }
+
+    /** Takes over IP address, MAC address and pairing key of an instance of the LG WebOS module (no new pairing needed). */
+    private function TakeoverWebOS(): string
+    {
+        $ids = IPS_ModuleExists(self::WEBOS_DEVICE) ? IPS_GetInstanceListByModuleID(self::WEBOS_DEVICE) : [];
+        $webos = $this->ReadPropertyInteger('WebOSInstance');
+        $id = in_array($webos, $ids, true) ? $webos : ($ids[0] ?? 0);
+        if ($id === 0) {
+            return $this->Translate('No instance of the LG WebOS module found.');
+        }
+        $key = (string)@IPS_GetProperty($id, 'DEVICE_CODE');
+        if ($key !== '') {
+            $this->WriteAttributeString('LGClientKey', $key);
+        }
+        IPS_SetProperty($this->InstanceID, 'LGHost', (string)@IPS_GetProperty($id, 'DEVICE_IP'));
+        $mac = (string)@IPS_GetProperty($id, 'DEVICE_MAC');
+        if ($mac !== '') {
+            IPS_SetProperty($this->InstanceID, 'WOLMac', $mac);
+        }
+        IPS_SetProperty($this->InstanceID, 'PowerMode', 5);
+        IPS_ApplyChanges($this->InstanceID);
+        return sprintf($this->Translate('Taken over from #%d (%s). Please reopen the form.'), $id, IPS_GetName($id))
+            . ($key === '' ? ' ' . $this->Translate('No pairing key found – please „Pair with TV“.') : '');
     }
 
     /** Checks server and player; returns a readable result (form button). */
@@ -610,6 +690,39 @@ class PlexMediathek extends IPSModuleStrict
     {
         $mode = $this->ReadPropertyInteger('PowerMode');
         $wait = max(10, $this->ReadPropertyInteger('WaitTime'));
+        if ($mode === 5) {
+            // Built-in LG control: if Plex can be launched at once, the TV is on; otherwise wake it and keep trying
+            if ($this->LGLaunchPlex()) {
+                $this->State(sprintf($this->Translate('Starting Plex … (%s)'), $name), true);
+            } else {
+                $this->State(sprintf($this->Translate('Switching on TV … (%s)'), $name), true);
+                $launched = false;
+                for ($i = 0; $i < $wait && !$launched; $i += 3) {
+                    if ($i % 9 === 0) {
+                        $this->WakeOnLan();
+                    }
+                    sleep(3);
+                    $launched = $this->LGLaunchPlex();
+                }
+                if (!$launched) {
+                    $this->State($this->Translate('TV could not be switched on'), false);
+                    $this->Message(sprintf($this->Translate('TV could not be switched on (%s).'), $name));
+                    return;
+                }
+                $this->State(sprintf($this->Translate('Starting Plex … (%s)'), $name), true);
+            }
+            for ($i = 0; $i < 40; $i += 2) {
+                sleep(2);
+                if ($this->PlayerReady()) {
+                    sleep(1);
+                    return;
+                }
+                if ($i === 20) {
+                    $this->LGLaunchPlex();
+                }
+            }
+            return;
+        }
         if ($mode === 4 && $this->PowerVariable() === 0) {
             // Wake-on-LAN without feedback: send, wait until the Plex player appears, repeat the packet every 10 s
             $this->State(sprintf($this->Translate('Switching on TV … (%s)'), $name), true);
@@ -666,6 +779,10 @@ class PlexMediathek extends IPSModuleStrict
         $mode = $this->ReadPropertyInteger('PowerMode');
         $webos = $this->ReadPropertyInteger('WebOSInstance');
         $this->State(sprintf($this->Translate('Starting Plex … (%s)'), $name), true);
+        if ($mode === 5) {
+            $this->LGLaunchPlex();
+            return;
+        }
         if ($mode === 1 && $webos > 0 && function_exists('WEBOS_LaunchApp')) {
             try {
                 @WEBOS_LaunchApp($webos, $this->ReadPropertyString('PlexAppID'));
@@ -677,6 +794,200 @@ class PlexMediathek extends IPSModuleStrict
         if ($mode !== 1 && $script > 0 && IPS_ScriptExists($script)) {
             IPS_RunScriptEx($script, ['ACTION' => 'StartPlex', 'INSTANCE' => $this->InstanceID]);
         }
+    }
+
+    // ------------------------------------------------------------------ Built-in LG webOS control (SSAP over WebSocket)
+
+    /** Opens the WebSocket to the TV: port 3001 (TLS), then 3000 (plain). @return resource|null */
+    private function LGConnect(int $timeout = 3)
+    {
+        $host = trim($this->ReadPropertyString('LGHost'));
+        if ($host === '') {
+            return null;
+        }
+        $ctx = stream_context_create(['ssl' => ['verify_peer' => false, 'verify_peer_name' => false, 'allow_self_signed' => true]]);
+        foreach ([['ssl', 3001], ['tcp', 3000]] as [$scheme, $port]) {
+            $s = @stream_socket_client($scheme . '://' . $host . ':' . $port, $errno, $errstr, $timeout, STREAM_CLIENT_CONNECT, $ctx);
+            if ($s === false) {
+                continue;
+            }
+            stream_set_timeout($s, $timeout);
+            $key = base64_encode(random_bytes(16));
+            fwrite($s, "GET / HTTP/1.1\r\nHost: $host:$port\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                . "Sec-WebSocket-Key: $key\r\nSec-WebSocket-Version: 13\r\n\r\n");
+            $head = '';
+            while (($line = fgets($s, 2048)) !== false) {
+                $head .= $line;
+                if ($line === "\r\n") {
+                    break;
+                }
+            }
+            $accept = base64_encode(sha1($key . '258EAFA5-E914-47DA-95CA-C5AB0DC85B11', true));
+            if (preg_match('#^HTTP/\S+ 101#', $head) && stripos($head, $accept) !== false) {
+                $this->SendDebug('LG', "connected $scheme:$port", 0);
+                return $s;
+            }
+            fclose($s);
+        }
+        return null;
+    }
+
+    /** Sends a masked text frame. */
+    private function WsSend($s, string $text): bool
+    {
+        $len = strlen($text);
+        $head = chr(0x81);
+        if ($len < 126) {
+            $head .= chr(0x80 | $len);
+        } elseif ($len < 65536) {
+            $head .= chr(0x80 | 126) . pack('n', $len);
+        } else {
+            $head .= chr(0x80 | 127) . pack('J', $len);
+        }
+        $mask = random_bytes(4);
+        $data = '';
+        for ($i = 0; $i < $len; $i++) {
+            $data .= $text[$i] ^ $mask[$i % 4];
+        }
+        return @fwrite($s, $head . $mask . $data) !== false;
+    }
+
+    private function WsReadBytes($s, int $n, float $deadline): ?string
+    {
+        $buf = '';
+        while (strlen($buf) < $n) {
+            if (microtime(true) > $deadline || feof($s)) {
+                return null;
+            }
+            $chunk = @fread($s, $n - strlen($buf));
+            if ($chunk === false) {
+                return null;
+            }
+            if ($chunk === '') {
+                usleep(20000);
+                continue;
+            }
+            $buf .= $chunk;
+        }
+        return $buf;
+    }
+
+    /** Reads the next text message (answers pings); null on timeout or close. */
+    private function WsRead($s, float $deadline): ?string
+    {
+        stream_set_blocking($s, false);
+        $message = '';
+        while (true) {
+            $h = $this->WsReadBytes($s, 2, $deadline);
+            if ($h === null) {
+                return null;
+            }
+            $op = ord($h[0]) & 0x0F;
+            $fin = (ord($h[0]) & 0x80) !== 0;
+            $len = ord($h[1]) & 0x7F;
+            if ($len === 126) {
+                $len = unpack('n', (string)$this->WsReadBytes($s, 2, $deadline))[1];
+            } elseif ($len === 127) {
+                $len = unpack('J', (string)$this->WsReadBytes($s, 8, $deadline))[1];
+            }
+            $mask = (ord($h[1]) & 0x80) ? $this->WsReadBytes($s, 4, $deadline) : null;
+            $data = $len > 0 ? $this->WsReadBytes($s, $len, $deadline) : '';
+            if ($data === null) {
+                return null;
+            }
+            if ($mask !== null) {
+                for ($i = 0; $i < $len; $i++) {
+                    $data[$i] = $data[$i] ^ $mask[$i % 4];
+                }
+            }
+            if ($op === 0x8) {
+                return null;
+            }
+            if ($op === 0x9) {
+                @fwrite($s, chr(0x8A) . chr(0x80 | strlen($data)) . "\0\0\0\0" . $data);
+                continue;
+            }
+            if ($op === 0x1 || $op === 0x0) {
+                $message .= $data;
+                if ($fin) {
+                    return $message;
+                }
+            }
+        }
+    }
+
+    /** Registers with the stored pairing key; with $promptSeconds > 0 a pairing request is shown on the TV. */
+    private function LGRegister($s, int $promptSeconds): bool
+    {
+        $key = $this->ReadAttributeString('LGClientKey');
+        if ($key === '' && $promptSeconds === 0) {
+            return false;
+        }
+        $payload = ['forcePairing' => false, 'pairingType' => 'PROMPT',
+            'manifest' => ['manifestVersion' => 1, 'appVersion' => '1.0', 'permissions' => self::LG_PERMISSIONS]];
+        if ($key !== '') {
+            $payload['client-key'] = $key;
+        }
+        $this->WsSend($s, (string)json_encode(['type' => 'register', 'id' => 'reg', 'payload' => $payload], JSON_UNESCAPED_SLASHES));
+        $deadline = microtime(true) + 6;
+        while (($msg = $this->WsRead($s, $deadline)) !== null) {
+            $m = json_decode($msg, true);
+            if (($m['id'] ?? '') !== 'reg') {
+                continue;
+            }
+            if (($m['type'] ?? '') === 'registered') {
+                $new = (string)($m['payload']['client-key'] ?? '');
+                if ($new !== '' && $new !== $key) {
+                    $this->WriteAttributeString('LGClientKey', $new);
+                }
+                return true;
+            }
+            if (($m['type'] ?? '') === 'response' && ($m['payload']['pairingType'] ?? '') === 'PROMPT') {
+                if ($promptSeconds === 0) {
+                    return false;
+                }
+                $deadline = microtime(true) + $promptSeconds;
+                continue;
+            }
+            if (($m['type'] ?? '') === 'error') {
+                $this->SendDebug('LG', 'register: ' . ($m['error'] ?? ''), 0);
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /** One SSAP request; returns the payload or null. */
+    private function LGRequest($s, string $uri, ?array $payload = null): ?array
+    {
+        $id = 'r' . mt_rand(1000, 999999);
+        $req = ['type' => 'request', 'id' => $id, 'uri' => $uri];
+        if ($payload !== null) {
+            $req['payload'] = $payload;
+        }
+        $this->WsSend($s, (string)json_encode($req, JSON_UNESCAPED_SLASHES));
+        $deadline = microtime(true) + 5;
+        while (($msg = $this->WsRead($s, $deadline)) !== null) {
+            $m = json_decode($msg, true);
+            if (($m['id'] ?? '') === $id) {
+                return ($m['type'] ?? '') === 'response' ? (array)($m['payload'] ?? []) : null;
+            }
+        }
+        return null;
+    }
+
+    /** Built-in LG control: TV reachable and paired → launch the Plex app. */
+    private function LGLaunchPlex(): bool
+    {
+        $s = $this->LGConnect();
+        if ($s === null) {
+            return false;
+        }
+        $ok = $this->LGRegister($s, 0)
+            && $this->LGRequest($s, 'ssap://system.launcher/launch', ['id' => $this->ReadPropertyString('PlexAppID') ?: 'cdp-30']) !== null;
+        fclose($s);
+        $this->SendDebug('LG', 'launch Plex: ' . ($ok ? 'ok' : 'failed'), 0);
+        return $ok;
     }
 
     /** MAC address as 6 bytes ('' if invalid); accepts 00:11:22:33:44:55, 00-11-…, 001122334455. */

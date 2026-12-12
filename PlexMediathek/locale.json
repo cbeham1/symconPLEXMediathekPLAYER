@@ -134,7 +134,23 @@
             "MAC address of the TV (e.g. 00:11:22:33:44:55)": "MAC-Adresse des TVs (z. B. 00:11:22:33:44:55)",
             "Broadcast address (e.g. 192.168.1.255)": "Broadcast-Adresse (z. B. 192.168.1.255)",
             "Wake-on-LAN only switches the TV on. Switch on „Wake on LAN / Mobile TV On“ on the TV and let it start the Plex app by itself (last app or autostart) – or use the optional app script.": "Wake-on-LAN schaltet den TV nur ein. Am TV „Wake on LAN“ bzw. „Mobile TV On“ einschalten und die Plex-App selbst starten lassen (zuletzt genutzte App oder Autostart) – oder das optionale App-Skript nutzen.",
-            "Wake-on-LAN: please enter a valid MAC address.": "Wake-on-LAN: bitte eine gültige MAC-Adresse eingeben."
+            "Wake-on-LAN: please enter a valid MAC address.": "Wake-on-LAN: bitte eine gültige MAC-Adresse eingeben.",
+            "LG webOS built in (switch on + start Plex app, no additional module)": "LG webOS eingebaut (einschalten + Plex-App starten, kein Zusatzmodul)",
+            "IP address of the LG TV": "IP-Adresse des LG-TVs",
+            "On the TV switch on „Mobile TV On“ / „Wake on LAN“ (Settings › General › Devices or Network). Pair once with the TV switched on and confirm the request on the TV.": "Am TV „Mobile TV On“ / „Wake on LAN“ einschalten (Einstellungen › Allgemein › Geräte bzw. Netzwerk). Einmal bei eingeschaltetem TV koppeln und die Anfrage am TV bestätigen.",
+            "Pair with TV": "Mit TV koppeln",
+            "Test TV connection": "TV-Verbindung testen",
+            "Take over IP, MAC and pairing from the LG WebOS module": "IP, MAC und Kopplung aus dem LG-WebOS-Modul übernehmen",
+            "LG webOS: please enter the IP address of the TV.": "LG webOS: bitte die IP-Adresse des TVs eingeben.",
+            "TV not reachable – is it switched on and is the IP address right?": "TV nicht erreichbar – ist er eingeschaltet und stimmt die IP-Adresse?",
+            "Paired with the TV.": "Mit dem TV gekoppelt.",
+            "Pairing failed or declined on the TV.": "Kopplung fehlgeschlagen oder am TV abgelehnt.",
+            "TV not reachable (off or wrong IP address).": "TV nicht erreichbar (aus oder falsche IP-Adresse).",
+            "TV reachable but not paired – please „Pair with TV“.": "TV erreichbar, aber nicht gekoppelt – bitte „Mit TV koppeln“.",
+            "TV connected. App in the foreground: %s": "TV verbunden. App im Vordergrund: %s",
+            "No instance of the LG WebOS module found.": "Keine Instanz des LG-WebOS-Moduls gefunden.",
+            "Taken over from #%d (%s). Please reopen the form.": "Übernommen aus #%d (%s). Bitte das Formular neu öffnen.",
+            "No pairing key found – please „Pair with TV“.": "Kein Kopplungsschlüssel gefunden – bitte „Mit TV koppeln“."
         }
     }
 }

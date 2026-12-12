@@ -44,8 +44,33 @@
                         { "caption": "LG webOS module (switch on + start Plex app)", "value": 1 },
                         { "caption": "Switch variable (RequestAction true)", "value": 2 },
                         { "caption": "Script", "value": 3 },
-                        { "caption": "Wake-on-LAN (no additional module needed)", "value": 4 }
+                        { "caption": "Wake-on-LAN (no additional module needed)", "value": 4 },
+                        { "caption": "LG webOS built in (switch on + start Plex app, no additional module)", "value": 5 }
                     ]
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "LGHost",
+                    "caption": "IP address of the LG TV"
+                },
+                {
+                    "type": "Label",
+                    "name": "LGHint",
+                    "caption": "On the TV switch on „Mobile TV On“ / „Wake on LAN“ (Settings › General › Devices or Network). Pair once with the TV switched on and confirm the request on the TV."
+                },
+                {
+                    "type": "RowLayout",
+                    "name": "LGButtons",
+                    "items": [
+                        { "type": "Button", "caption": "Pair with TV", "onClick": "echo PLEXMT_PairTV($id);" },
+                        { "type": "Button", "caption": "Test TV connection", "onClick": "echo PLEXMT_TestTV($id);" }
+                    ]
+                },
+                {
+                    "type": "Button",
+                    "name": "LGTakeover",
+                    "caption": "Take over IP, MAC and pairing from the LG WebOS module",
+                    "onClick": "IPS_RequestAction($id, 'TakeoverWebOS', 0);"
                 },
                 {
                     "type": "ValidationTextBox",
@@ -277,7 +302,8 @@
         { "code": 104, "icon": "inactive", "caption": "Please enter server address and Plex token." },
         { "code": 201, "icon": "error", "caption": "Please select a player." },
         { "code": 202, "icon": "error", "caption": "The PIN must have exactly 4 digits." },
-        { "code": 204, "icon": "error", "caption": "Wake-on-LAN: please enter a valid MAC address." },
+        { "code": 205, "icon": "error", "caption": "LG webOS: please enter the IP address of the TV." },
+        { "code": 204,"icon": "error", "caption": "Wake-on-LAN: please enter a valid MAC address." },
         { "code": 203,"icon": "error", "caption": "Libraries are marked „PIN required“ but no PIN is set – they stay locked." }
     ]
 }
