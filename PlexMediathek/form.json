@@ -222,6 +222,24 @@
                     "type": "Label",
                     "name": "PageLink",
                     "caption": ""
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "CheckBox",
+                            "name": "NowPlayingTile",
+                            "caption": "Tile „Now playing“ (HTML box variable: poster, title, progress, end time)"
+                        },
+                        {
+                            "type": "NumberSpinner",
+                            "name": "NowPlayingInterval",
+                            "caption": "Update every",
+                            "suffix": "s",
+                            "minimum": 5,
+                            "maximum": 300
+                        }
+                    ]
                 }
             ]
         },

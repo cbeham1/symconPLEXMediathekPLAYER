@@ -54,6 +54,8 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterPropertyString('DefaultSort', 't');
         $this->RegisterPropertyInteger('CoverHour', 4);
         $this->RegisterPropertyBoolean('HTMLBox', false);
+        $this->RegisterPropertyBoolean('NowPlayingTile', false);
+        $this->RegisterPropertyInteger('NowPlayingInterval', 15);
         // Announcements (Infodurchsagen) and messages (Meldungszentrale)
         $this->RegisterPropertyBoolean('AnnounceNew', true);
         $this->RegisterPropertyInteger('AnnounceHours', 24);
@@ -71,6 +73,7 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterAttributeString('RegisteredHook', '');
 
         $this->RegisterTimer('Covers', 0, 'PLEXMT_PreloadCovers($_IPS[\'TARGET\']);');
+        $this->RegisterTimer('NowPlaying', 0, 'PLEXMT_UpdateNowPlaying($_IPS[\'TARGET\']);');
         $this->SetVisualizationType(1);
     }
 
@@ -89,6 +92,10 @@ class PlexMediathek extends IPSModuleStrict
         }
         $this->WriteAttributeString('Sections', '');
         $this->WriteAttributeString('ServerInfo', '');
+
+        $nowPlaying = $this->ReadPropertyBoolean('NowPlayingTile');
+        $this->MaintainVariable('NowPlaying', $this->Translate('Now playing'), VARIABLETYPE_STRING, '~HTMLBox', 3, $nowPlaying);
+        $this->SetTimerInterval('NowPlaying', $nowPlaying ? max(5, $this->ReadPropertyInteger('NowPlayingInterval')) * 1000 : 0);
 
         $this->RegisterMessage(0, IPS_KERNELSTARTED);
         if (IPS_GetKernelRunlevel() === KR_READY) {
@@ -113,6 +120,9 @@ class PlexMediathek extends IPSModuleStrict
             $this->SetStatus(206);
         } else {
             $this->SetStatus(102);
+        }
+        if ($nowPlaying && IPS_GetKernelRunlevel() === KR_READY && $this->GetStatus() === 102) {
+            $this->UpdateNowPlaying();
         }
     }
 
@@ -1626,6 +1636,144 @@ class PlexMediathek extends IPSModuleStrict
         } catch (Throwable $e) {
             $this->SendDebug('Message', $e->getMessage(), 0);
         }
+    }
+
+    // ------------------------------------------------------------------ "Now playing" tile
+
+    /** Updates the HTML box variable "Now playing" (timer, when the option is on). */
+    public function UpdateNowPlaying(): void
+    {
+        if (!$this->ReadPropertyBoolean('NowPlayingTile') || @$this->GetIDForIdent('NowPlaying') === false) {
+            return;
+        }
+        $html = $this->NowPlayingHtml();
+        if ($this->GetValue('NowPlaying') !== $html) {
+            $this->SetValue('NowPlaying', $html);
+        }
+    }
+
+    private function NowPlayingHtml(): string
+    {
+        $esc = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $mc = $this->PlexJson('/status/sessions');
+        $m = null;
+        foreach ($mc['Metadata'] ?? [] as $s) {
+            if (($s['Player']['machineIdentifier'] ?? '') === $this->ReadPropertyString('PlayerID')) {
+                $m = $s;
+                break;
+            }
+        }
+        $small = static fn(string $icon, string $text) => '<div style="font:15px Segoe UI,Arial,sans-serif;color:#e6eef5;display:flex;align-items:center;gap:12px;padding:6px 2px">'
+            . '<div style="width:44px;height:44px;border-radius:8px;background:#2a3542;display:flex;align-items:center;justify-content:center;font-size:22px">' . $icon . '</div>'
+            . '<div>' . $text . '</div></div>';
+        if ($mc === null) {
+            return $small('⚠', $esc($this->Translate('Plex server not reachable')));
+        }
+        if ($m === null) {
+            return $small('📺', $esc($this->Translate('Nothing playing')));
+        }
+        $state = (string)($m['Player']['state'] ?? '');
+        $stateText = ['playing' => '▶ ' . $this->Translate('Playing'), 'paused' => '⏸ ' . $this->Translate('Paused'),
+            'buffering' => '⏳ ' . $this->Translate('Loading')][$state] ?? $esc($state);
+        if ($this->Locked((string)($m['librarySectionID'] ?? ''))) {
+            return $small('🔒', $esc($this->Translate('A title from a protected library')) . ' · ' . $stateText);
+        }
+
+        $episode = ($m['type'] ?? '') === 'episode';
+        $title = $episode ? (string)($m['grandparentTitle'] ?? '') : (string)($m['title'] ?? '');
+        $sub = $episode ? sprintf('S%02dE%02d · %s', (int)($m['parentIndex'] ?? 0), (int)($m['index'] ?? 0), (string)($m['title'] ?? '')) : '';
+        $pos = (int)(($m['viewOffset'] ?? 0) / 1000);
+        $dur = (int)(($m['duration'] ?? 0) / 1000);
+        $pct = $dur > 0 ? max(0, min(100, (int)round($pos / $dur * 100))) : 0;
+        $rest = max(0, $dur - $pos);
+
+        // Audio track, video, mode
+        $audio = null;
+        foreach ($m['Media'][0]['Part'][0]['Stream'] ?? [] as $st) {
+            if ((int)($st['streamType'] ?? 0) === 2 && ($audio === null || !empty($st['selected']))) {
+                $audio = $st;
+            }
+        }
+        $channels = (int)($audio['channels'] ?? 0);
+        $ton = trim((string)($audio['language'] ?? '') . ', ' . strtoupper((string)($audio['codec'] ?? ''))
+            . ($channels > 0 ? ' ' . ($channels > 2 ? ($channels - 1) . '.1' : $channels . '.0') : ''), ', ');
+        $media = $m['Media'][0] ?? [];
+        $res = (string)($media['videoResolution'] ?? '');
+        $video = trim(strtoupper((string)($media['videoCodec'] ?? '')) . ' ' . (ctype_digit($res) ? $res . 'p' : strtoupper($res)));
+        $ts = $m['TranscodeSession'] ?? null;
+        if ($ts === null) {
+            $mode = $this->Translate('Direct Play');
+        } elseif (($ts['videoDecision'] ?? '') === 'copy' || ($ts['videoDecision'] ?? '') === 'directplay') {
+            $mode = $this->Translate('Direct Stream');
+        } else {
+            $mode = $this->Translate('Transcode');
+        }
+        $direct = $ts === null || $mode === $this->Translate('Direct Stream');
+
+        $badge = static fn($t, $bg, $fg) => '<span style="font-size:clamp(12px,1vw,15px);padding:4px 11px;border-radius:999px;background:' . $bg . ';color:' . $fg . ';white-space:nowrap;font-weight:600">' . $t . '</span>';
+        $badges = $badge('Plex', '#3d2a06', '#fac775') . ' '
+            . ($direct ? $badge('✓ ' . $esc($mode), '#173a2c', '#9fe1cb') : $badge('⚙ ' . $esc($mode), '#3d2a06', '#fac775')) . ' '
+            . $badge($stateText, '#2a3542', '#b4c4d2');
+        $genres = implode(', ', array_slice(array_map(static fn($g) => (string)($g['tag'] ?? ''), $m['Genre'] ?? []), 0, 3));
+        $line2 = array_filter([(string)($m['year'] ?? ''), $genres, (string)($m['contentRating'] ?? ''), $dur > 0 ? $this->MinutesText(intdiv($dur + 30, 60)) : '']);
+        $summary = trim((string)($m['summary'] ?? ''));
+        $end = $state === 'playing' ? sprintf($this->Translate('Ends at %s'), date('H:i', time() + $rest))
+            : sprintf($this->Translate('%s left'), $this->MinutesText(intdiv($rest + 59, 60)));
+
+        $poster = $this->ImageData((string)($episode ? ($m['grandparentThumb'] ?? $m['thumb'] ?? '') : ($m['thumb'] ?? '')), false);
+        $art = $this->ImageData((string)($m['art'] ?? $m['grandparentArt'] ?? ''), true);
+        $pw = 'clamp(110px,15vw,230px)';
+        $img = $poster !== ''
+            ? '<img src="' . $poster . '" style="width:' . $pw . ';aspect-ratio:2/3;object-fit:cover;border-radius:12px;flex-shrink:0;box-shadow:0 8px 24px rgba(0,0,0,.55)">'
+            : '<div style="width:' . $pw . ';aspect-ratio:2/3;border-radius:12px;background:#2a3542;display:flex;align-items:center;justify-content:center;font-size:48px;flex-shrink:0">🎬</div>';
+        $bg = $art !== '' ? 'background-image:linear-gradient(90deg,rgba(13,17,22,.97) 0%,rgba(13,17,22,.88) 38%,rgba(13,17,22,.62) 100%),url(' . $art . ');background-size:cover;background-position:center;'
+            : 'background:linear-gradient(135deg,#1b2430,#121820);';
+        $user = (string)($m['User']['title'] ?? '');
+
+        return '<div style="font-family:Segoe UI,Arial,sans-serif;color:#eef3f8;' . $bg . 'border-radius:14px;padding:clamp(12px,1.4vw,22px);box-sizing:border-box;min-height:100%">'
+            . '<div style="display:flex;gap:clamp(14px,1.6vw,26px);align-items:stretch">' . $img
+            . '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:clamp(6px,.7vw,11px)">'
+            . '<div style="display:flex;gap:8px;flex-wrap:wrap">' . $badges . '</div>'
+            . '<div style="font-size:clamp(22px,2.4vw,38px);font-weight:700;line-height:1.15;letter-spacing:-.01em">' . $esc($title) . '</div>'
+            . ($sub !== '' ? '<div style="font-size:clamp(14px,1.2vw,18px);color:#d3dde6">' . $esc($sub) . '</div>' : '')
+            . '<div style="font-size:clamp(13px,1.05vw,16px);color:#aebdcb">' . $esc(implode('  ·  ', $line2)) . '</div>'
+            . '<div style="display:flex;gap:18px;flex-wrap:wrap;font-size:clamp(13px,1.05vw,16px);color:#d3dde6">'
+            . ($user !== '' ? '<span>👤 ' . $esc($user) . '</span>' : '') . ($ton !== '' ? '<span>🔊 ' . $esc($ton) . '</span>' : '')
+            . ($video !== '' ? '<span>🖥 ' . $esc($video) . '</span>' : '') . '</div>'
+            . ($summary !== '' ? '<div style="font-size:clamp(13px,1vw,15px);line-height:1.5;color:#c3ced8;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden">' . $esc($summary) . '</div>' : '')
+            . '<div style="margin-top:auto;padding-top:6px"><div style="height:10px;border-radius:5px;background:rgba(255,255,255,.14);overflow:hidden"><div style="width:' . $pct . '%;height:100%;border-radius:5px;background:linear-gradient(90deg,#3fb68b,#7fe0bd)"></div></div>'
+            . '<div style="display:flex;justify-content:space-between;font-size:clamp(12px,.95vw,15px);color:#aebdcb;margin-top:6px"><span>' . $this->Clock($pos) . ' / ' . $this->Clock($dur) . '</span>'
+            . '<span style="color:#eef3f8;font-weight:600">' . $esc($end) . '</span></div></div>'
+            . '</div></div></div>';
+    }
+
+    /** Poster (300×450) or background (720×405) as data URI, cached on disk. */
+    private function ImageData(string $path, bool $background): string
+    {
+        if (!preg_match('#^/library/metadata/\d+/(thumb|art)/\d+$#', $path)) {
+            return '';
+        }
+        $file = $this->Dir() . ($background ? 'n_' : 'p_') . md5($path) . '.jpg';
+        if (!is_file($file)) {
+            $size = $background ? 'width=720&height=405' : 'width=300&height=450';
+            [$c, $b] = $this->Plex('/photo/:/transcode?' . $size . '&minSize=1&upscale=1&url=' . rawurlencode($path), 'GET', false, 10);
+            if ($c !== 200 || strlen($b) < 100) {
+                return '';
+            }
+            file_put_contents($file . '.tmp', $b);
+            rename($file . '.tmp', $file);
+        }
+        return 'data:image/jpeg;base64,' . base64_encode((string)file_get_contents($file));
+    }
+
+    private function MinutesText(int $min): string
+    {
+        return $min >= 60 ? sprintf('%d h %d min', intdiv($min, 60), $min % 60) : $min . ' min';
+    }
+
+    private function Clock(int $sec): string
+    {
+        return $sec >= 3600 ? sprintf('%d:%02d:%02d', intdiv($sec, 3600), intdiv($sec % 3600, 60), $sec % 60) : sprintf('%d:%02d', intdiv($sec, 60), $sec % 60);
     }
 
     // ------------------------------------------------------------------ Helpers
