@@ -828,14 +828,37 @@ class PlexMediathek extends IPSModuleStrict
         return $p;
     }
 
+    /** Registers the hook at the WebHook control (and removes a previously used path of this instance). */
     private function UpdateHook(): void
     {
+        $ids = IPS_GetInstanceListByModuleID('{015A6EB8-D6E5-4B93-B496-0D3F77AE9FE1}');
+        if (count($ids) === 0) {
+            return;
+        }
         $old = $this->ReadAttributeString('RegisteredHook');
         $new = $this->HookPath();
-        if ($old !== '' && $old !== $new) {
-            $this->UnregisterHook($old);
+        $hooks = json_decode((string)IPS_GetProperty($ids[0], 'Hooks'), true) ?: [];
+        $result = [];
+        $found = false;
+        foreach ($hooks as $h) {
+            if ($h['Hook'] === $new) {
+                if ($found) {
+                    continue;
+                }
+                $h['TargetID'] = $this->InstanceID;
+                $found = true;
+            } elseif ($old !== '' && $h['Hook'] === $old && (int)$h['TargetID'] === $this->InstanceID) {
+                continue;
+            }
+            $result[] = $h;
         }
-        $this->RegisterHook($new);
+        if (!$found) {
+            $result[] = ['Hook' => $new, 'TargetID' => $this->InstanceID];
+        }
+        if ($result !== $hooks) {
+            IPS_SetProperty($ids[0], 'Hooks', (string)json_encode($result));
+            IPS_ApplyChanges($ids[0]);
+        }
         $this->WriteAttributeString('RegisteredHook', $new);
     }
 
