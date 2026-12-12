@@ -24,6 +24,8 @@ switches it on first and starts the Plex app. **Deutsch:** [README.de.md](README
 * Footer with status (“Switching TV on …”, “Playing on TV: …”) and pause / play / stop
 * Covers are cached locally and completed every night – the tile loads instantly
 * Optional additional HTML box variable for the WebFront
+* Optional tile **“Now playing”** (HTML box variable): poster, backdrop, title, audio track, progress and end time
+  of the title on the selected player; titles from PIN libraries only as a note
 
 ## Requirements
 

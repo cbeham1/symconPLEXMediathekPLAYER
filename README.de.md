@@ -24,6 +24,8 @@ Ist der Fernseher aus, schaltet das Modul ihn vorher ein und startet die Plex-Ap
 * Fußleiste mit Status („TV wird eingeschaltet …“, „Läuft am TV: …“) und Pause / Play / Stopp
 * Cover werden lokal zwischengespeichert und jede Nacht ergänzt – die Kachel lädt sofort
 * Optional zusätzliche HTML-Box-Variable für das WebFront
+* Optional Kachel **„Jetzt läuft“** (HTML-Box-Variable): Cover, Szenenbild, Titel, Tonspur, Fortschritt und Endzeit
+  des Titels auf dem gewählten Player; Titel aus PIN-Bibliotheken nur als Hinweis
 
 ## Voraussetzungen
 
