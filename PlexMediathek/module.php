@@ -126,7 +126,9 @@ class PlexMediathek extends IPSModuleStrict
 
     public function GetVisualizationTile(): string
     {
-        return '<!DOCTYPE html><html><head><style>html,body{margin:0;height:100%;background:transparent}</style></head><body>'
+        // The tile visualization shows the tile caption in the top left corner – leave room for it
+        return '<!DOCTYPE html><html><head><style>html,body{margin:0;height:100%;background:transparent}'
+            . 'body{box-sizing:border-box;padding-top:clamp(34px,2.6em,46px)}</style></head><body>'
             . $this->Frame() . '</body></html>';
     }
 
