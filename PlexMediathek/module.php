@@ -545,20 +545,36 @@ class PlexMediathek extends IPSModuleStrict
         }
         $this->State(sprintf($this->Translate('Starting on TV: %s'), $name), true);
         $last = '';
+        $fresh = false;   // session appeared only during this call: the app is still loading and drops early commands
         for ($try = 1; $try <= 15; $try++) {
             $s = $this->JfSession();
             if ($s !== null) {
+                if ($fresh) {
+                    sleep(5);
+                    $fresh = false;
+                }
                 [$c, $b] = $this->JfReq('/Sessions/' . rawurlencode((string)$s['Id']) . '/Playing?playCommand=PlayNow&itemIds=' . $id
                     . '&startPositionTicks=' . $ticks, 'POST', 10);
                 if ($c >= 200 && $c < 300) {
-                    $this->State(sprintf($this->Translate('Playing on TV: %s'), $name), false);
-                    $this->Message(sprintf($this->Translate('Playing on TV: %s'), $name), false);
-                    $this->SendDebug('Play', "$name (attempt $try)", 0);
-                    return true;
+                    // Jellyfin accepts the command even if the app ignores it – check that the title really runs
+                    for ($w = 0; $w < 5; $w++) {
+                        sleep(2);
+                        $now = $this->JfSession();
+                        if ((string)($now['NowPlayingItem']['Id'] ?? '') === $id) {
+                            $this->State(sprintf($this->Translate('Playing on TV: %s'), $name), false);
+                            $this->Message(sprintf($this->Translate('Playing on TV: %s'), $name), false);
+                            $this->SendDebug('Play', "$name (attempt $try)", 0);
+                            return true;
+                        }
+                    }
+                    $last = 'command accepted, but not playing';
+                    $this->SendDebug('Play', "attempt $try: $last", 0);
+                    continue;
                 }
                 $last = "HTTP $c " . substr(strip_tags($b), 0, 120);
             } else {
                 $last = 'no session';
+                $fresh = true;
             }
             sleep(3);
         }
