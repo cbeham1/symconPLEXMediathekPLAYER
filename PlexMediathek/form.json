@@ -76,6 +76,51 @@
         },
         {
             "type": "ExpansionPanel",
+            "name": "AltPanel",
+            "caption": "Second media server (switch in the tile)",
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Optional: the other server type in the same tile – a switch Plex | Jellyfin appears in the title row. TV control, PIN and display settings are shared."
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "AltEnabled",
+                    "caption": "Use second media server"
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "AltURL",
+                    "caption": "Server address",
+                    "width": "400px"
+                },
+                {
+                    "type": "PasswordTextBox",
+                    "name": "AltToken",
+                    "caption": "Token / API key"
+                },
+                {
+                    "type": "Select",
+                    "name": "AltUser",
+                    "caption": "Jellyfin user",
+                    "width": "400px",
+                    "options": []
+                },
+                {
+                    "type": "Select",
+                    "name": "AltPlayer",
+                    "caption": "Player of the second server",
+                    "width": "400px",
+                    "options": []
+                },
+                {
+                    "type": "Label",
+                    "caption": "Save address and key first, then reopen the form to select user and player. Its libraries appear under „Libraries and PIN“ with the server name."
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
             "caption": "Switching on the TV",
             "items": [
                 {
@@ -430,7 +475,8 @@
         { "code": 104, "icon": "inactive", "caption": "Please enter server address and Plex token." },
         { "code": 201, "icon": "error", "caption": "Please select a player." },
         { "code": 202, "icon": "error", "caption": "The PIN must have exactly 4 digits." },
-        { "code": 208, "icon": "error", "caption": "The WebHook path is already used by another instance – please enter another one (Display › WebHook)." },
+        { "code": 209, "icon": "error", "caption": "Second media server incomplete: address, key, player (and Jellyfin user) needed – or switch it off." },
+        { "code": 208,"icon": "error", "caption": "The WebHook path is already used by another instance – please enter another one (Display › WebHook)." },
         { "code": 207,"icon": "error", "caption": "Jellyfin: please select the user." },
         { "code": 206,"icon": "error", "caption": "Sony Bravia: please enter the pre-shared key." },
         { "code": 205,"icon": "error", "caption": "Built-in TV control: please enter the IP address of the TV." },

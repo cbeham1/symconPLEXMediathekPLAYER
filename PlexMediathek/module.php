@@ -37,6 +37,12 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterPropertyString('PlayerID', '');
         $this->RegisterPropertyString('ServerTitle', '');
         $this->RegisterPropertyString('PlayerTitle', '');
+        // Optional second media server of the other type (switch Plex | Jellyfin in the tile)
+        $this->RegisterPropertyBoolean('AltEnabled', false);
+        $this->RegisterPropertyString('AltURL', '');
+        $this->RegisterPropertyString('AltToken', '');
+        $this->RegisterPropertyString('AltUser', '');
+        $this->RegisterPropertyString('AltPlayer', '');
         // Switching on
         $this->RegisterPropertyInteger('PowerMode', 0);       // 0 none, 1 LG webOS, 2 switch variable, 3 script, 4 Wake-on-LAN
         $this->RegisterPropertyString('WOLMac', '');
@@ -76,6 +82,8 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterPropertyInteger('MessageHours', 24);
 
         $this->RegisterAttributeString('Sections', '');
+        $this->RegisterAttributeString('AltSections', '');
+        $this->RegisterAttributeString('AltServerInfo', '');
         $this->RegisterAttributeString('ServerInfo', '');
         $this->RegisterAttributeString('State', '{}');
         $this->RegisterAttributeString('Pins', '{}');
@@ -99,8 +107,10 @@ class PlexMediathek extends IPSModuleStrict
                 $this->SetValue('Library', $html);
             }
         }
-        $this->WriteAttributeString('Sections', '');
-        $this->WriteAttributeString('ServerInfo', '');
+        $this->WriteAttributeString($this->A('Sections'), '');
+        $this->WriteAttributeString($this->A('ServerInfo'), '');
+        $this->WriteAttributeString('AltSections', '');
+        $this->WriteAttributeString('AltServerInfo', '');
 
         $nowPlaying = $this->ReadPropertyBoolean('NowPlayingTile');
         $this->MaintainVariable('NowPlaying', $this->Translate('Now playing'), VARIABLETYPE_STRING, '~HTMLBox', 3, $nowPlaying);
@@ -114,7 +124,7 @@ class PlexMediathek extends IPSModuleStrict
         }
 
         $pin = $this->ReadPropertyString('PIN');
-        if ($this->ReadPropertyString('Token') === '' || $this->ReadPropertyString('ServerURL') === '') {
+        if ($this->P('Token') === '' || $this->P('ServerURL') === '') {
             $this->SetStatus(104);
         } elseif ($pin !== '' && !preg_match('/^\d{4}$/', $pin)) {
             $this->SetStatus(202);
@@ -122,9 +132,12 @@ class PlexMediathek extends IPSModuleStrict
             $this->SetStatus(203);
         } elseif (!$hookOk) {
             $this->SetStatus(208);
-        } elseif ($this->JF() && $this->ReadPropertyString('JellyfinUser') === '') {
+        } elseif ($this->JF() && $this->P('JellyfinUser') === '') {
             $this->SetStatus(207);
-        } elseif ($this->ReadPropertyString('PlayerID') === '') {
+        } elseif ($this->ReadPropertyBoolean('AltEnabled') && (!$this->AltOn() || $this->ReadPropertyString('AltPlayer') === ''
+            || ($this->ReadPropertyInteger('ServerType') === 0 && $this->ReadPropertyString('AltUser') === ''))) {
+            $this->SetStatus(209);
+        } elseif ($this->P('PlayerID') === '') {
             $this->SetStatus(201);
         } elseif (in_array($this->ReadPropertyInteger('PowerMode'), [4, 5], true) && $this->MacBytes() === '') {
             $this->SetStatus(204);
@@ -197,12 +210,23 @@ class PlexMediathek extends IPSModuleStrict
                     return;
                 }
                 $jf = $type === 'Jellyfin' ? 1 : 0;
+                // main server already set up and the found one is of the other type → second server
+                $mainUrl = trim($this->ReadPropertyString('ServerURL'));
+                if ($jf !== $this->ReadPropertyInteger('ServerType') && $this->ReadPropertyString('Token') !== ''
+                    && $mainUrl !== '' && !str_contains($mainUrl, '127.0.0.1')) {
+                    $this->UpdateFormField('AltEnabled', 'value', true);
+                    $this->UpdateFormField('AltURL', 'value', $url);
+                    $this->UpdateFormField('AltPanel', 'expanded', true);
+                    echo sprintf($this->Translate('%s was entered as second media server – enter the key, apply and reopen the form.'), $type);
+                    return;
+                }
                 $this->UpdateFormField('ServerType', 'value', $jf);
                 $this->UpdateFormField('ServerURL', 'value', $url);
                 $this->RequestAction('ServerTypeChanged', $jf);
                 return;
             case 'PlayAsync':
                 $d = json_decode((string)$Value, true);
+                $this->UseServer((int)($d['s'] ?? 0));
                 $this->Play((string)($d['k'] ?? ''), (bool)($d['f'] ?? false));
                 return;
         }
@@ -214,7 +238,7 @@ class PlexMediathek extends IPSModuleStrict
         $form = json_decode((string)file_get_contents(__DIR__ . '/form.json'), true);
         $mode = $this->ReadPropertyInteger('PowerMode');
         $players = [['caption' => $this->Translate('- please select -'), 'value' => '']];
-        $current = $this->ReadPropertyString('PlayerID');
+        $current = $this->P('PlayerID');
         $found = false;
         foreach ($this->FindPlayers() as $id => $name) {
             $players[] = ['caption' => $name, 'value' => $id];
@@ -227,6 +251,31 @@ class PlexMediathek extends IPSModuleStrict
         foreach ($this->Sections(true) as $s) {
             $libraries[] = ['key' => $s['k'], 'title' => $s['titel'], 'order' => $s['pos'], 'show' => $s['show'], 'locked' => $s['lock']];
         }
+        // Second media server: its players, users and libraries (libraries share the list, marked with the server name)
+        $altPlayers = [['caption' => $this->Translate('- please select -'), 'value' => '']];
+        $altUsers = $altPlayers;
+        $altJf = $this->ReadPropertyInteger('ServerType') !== 1;
+        if ($this->AltOn()) {
+            $this->UseServer(1);
+            $cur = $this->P('PlayerID');
+            $ok = false;
+            foreach ($this->FindPlayers() as $id => $name) {
+                $altPlayers[] = ['caption' => $name, 'value' => $id];
+                $ok = $ok || $id === $cur;
+            }
+            if ($cur !== '' && !$ok) {
+                $altPlayers[] = ['caption' => $cur . ' (' . $this->Translate('not found') . ')', 'value' => $cur];
+            }
+            if ($altJf) {
+                foreach ($this->JfJson('/Users') ?? [] as $u) {
+                    $altUsers[] = ['caption' => (string)($u['Name'] ?? '?'), 'value' => (string)($u['Id'] ?? '')];
+                }
+            }
+            foreach ($this->Sections(true) as $s) {
+                $libraries[] = ['key' => $s['k'], 'title' => $this->Srv() . ': ' . $s['titel'], 'order' => $s['pos'], 'show' => $s['show'], 'locked' => $s['lock']];
+            }
+            $this->UseServer(0);
+        }
         $mzInstalled = IPS_ModuleExists(self::MESSAGE_LIST);
         $mzOn = $mzInstalled && $this->ReadPropertyBoolean('MessageEnabled');
         $jf = $this->JF();
@@ -236,10 +285,21 @@ class PlexMediathek extends IPSModuleStrict
                 $users[] = ['caption' => (string)($u['Name'] ?? '?'), 'value' => (string)($u['Id'] ?? '')];
             }
         }
-        $walk = function (array &$elements) use (&$walk, $mode, $players, $libraries, $mzInstalled, $mzOn, $jf, $users): void {
+        $walk = function (array &$elements) use (&$walk, $mode, $players, $libraries, $mzInstalled, $mzOn, $jf, $users, $altPlayers, $altUsers, $altJf): void {
             foreach ($elements as &$e) {
                 $name = $e['name'] ?? '';
-                if ($name === 'Token') {
+                if ($name === 'AltPanel') {
+                    $e['caption'] = sprintf($this->Translate('Second media server: %s (switch in the tile)'), $altJf ? 'Jellyfin' : 'Plex');
+                } elseif ($name === 'AltToken') {
+                    $e['caption'] = $this->Translate($altJf ? 'Jellyfin API key' : 'Plex token');
+                } elseif ($name === 'AltURL') {
+                    $e['caption'] = $this->Translate($altJf ? 'Server address (e.g. http://192.168.1.10:8096)' : 'Server address (e.g. http://192.168.1.10:32400)');
+                } elseif ($name === 'AltUser') {
+                    $e['visible'] = $altJf;
+                    $e['options'] = $altUsers;
+                } elseif ($name === 'AltPlayer') {
+                    $e['options'] = $altPlayers;
+                } elseif ($name === 'Token') {
                     $e['caption'] = $jf ? 'Jellyfin API key' : 'Plex token';
                 } elseif ($name === 'TokenHint') {
                     $e['caption'] = $jf ? self::JF_KEY_HINT : self::PLEX_TOKEN_HINT;
@@ -318,7 +378,7 @@ class PlexMediathek extends IPSModuleStrict
     private function PlexApp(): string
     {
         $mode = $this->ReadPropertyInteger('PowerMode');
-        $id = trim($this->ReadPropertyString('PlexAppID'));
+        $id = trim($this->P('PlexAppID'));
         $default = ($id === '' || $id === 'cdp-30');
         if ($this->JF()) {
             // LG: Jellyfin app from the LG Content Store; Samsung: Jellyfin for Tizen (installed by hand)
@@ -493,7 +553,7 @@ class PlexMediathek extends IPSModuleStrict
                 return false;
             }
             $this->State(sprintf($this->Translate('Starting on TV: %s'), $name), true);
-            $url = parse_url($this->ReadPropertyString('ServerURL'));
+            $url = parse_url($this->P('ServerURL'));
             $last = '';
             for ($try = 1; $try <= 15; $try++) {
                 $q = http_build_query([
@@ -504,7 +564,7 @@ class PlexMediathek extends IPSModuleStrict
                     'address'           => $url['host'] ?? '127.0.0.1',
                     'port'              => $url['port'] ?? 32400,
                     'protocol'          => $url['scheme'] ?? 'http',
-                    'token'             => $this->ReadPropertyString('Token'),
+                    'token'             => $this->P('Token'),
                     'containerKey'      => '/playQueues/' . $queue . '?own=1&window=200',
                     'commandID'         => $try,
                 ]);
@@ -611,8 +671,8 @@ class PlexMediathek extends IPSModuleStrict
     public function GetAnnouncement(string $Context): string
     {
         $items = [];
-        $server = $this->ReadPropertyString('ServerTitle') ?: ($this->ServerInfo()['name'] ?? $this->Srv());
-        if ($this->ReadPropertyString('Token') === '' || ($this->JF() ? $this->JfJson('/System/Info/Public') : $this->PlexJson('/')) === null) {
+        $server = $this->P('ServerTitle') ?: ($this->ServerInfo()['name'] ?? $this->Srv());
+        if ($this->P('Token') === '' || ($this->JF() ? $this->JfJson('/System/Info/Public') : $this->PlexJson('/')) === null) {
             $items[] = ['topic' => 'server', 'severity' => 1, 'reason' => $this->TS('Plex server'),
                 'text' => sprintf($this->TS('The Plex server %s is not reachable.'), $server)];
         } else {
@@ -644,20 +704,24 @@ class PlexMediathek extends IPSModuleStrict
             $wanted = [];
             $new = 0;
             $errors = 0;
-            foreach ($this->Sections() as $s) {
-                @unlink($this->Dir() . 'list_' . $s['k'] . '.json');
-                foreach ($this->Items($s['k']) as $e) {
-                    if ($e['th'] === '') {
-                        continue;
-                    }
-                    $file = 'c_' . md5($e['th']) . '.jpg';
-                    $wanted[$file] = true;
-                    if (!is_file($this->Dir() . $file)) {
-                        $this->Cover($e['th'], false) !== '' ? $new++ : $errors++;
-                        usleep(100000);
+            foreach ($this->AltOn() ? [0, 1] : [0] as $srv) {   // both servers, so covers of the second one are not removed
+                $this->UseServer($srv);
+                foreach ($this->Sections() as $s) {
+                    @unlink($this->Dir() . 'list_' . $s['k'] . '.json');
+                    foreach ($this->Items($s['k']) as $e) {
+                        if ($e['th'] === '') {
+                            continue;
+                        }
+                        $file = 'c_' . md5($e['th']) . '.jpg';
+                        $wanted[$file] = true;
+                        if (!is_file($this->Dir() . $file)) {
+                            $this->Cover($e['th'], false) !== '' ? $new++ : $errors++;
+                            usleep(100000);
+                        }
                     }
                 }
             }
+            $this->UseServer(0);
             $removed = 0;
             foreach (glob($this->Dir() . 'c_*.jpg') ?: [] as $f) {
                 if (!isset($wanted[basename($f)])) {
@@ -690,6 +754,7 @@ class PlexMediathek extends IPSModuleStrict
 
     protected function ProcessHookData(): void
     {
+        $this->UseServer((int)($_GET['s'] ?? 0));
         $a = (string)($_GET['a'] ?? '');
         $k = $this->Key((string)($_GET['k'] ?? ''));
         if ($a === 'img') {
@@ -792,7 +857,7 @@ class PlexMediathek extends IPSModuleStrict
                 }
                 $this->State($this->Translate('Preparing …'), true);
                 IPS_RunScriptText('IPS_RequestAction(' . $this->InstanceID . ', "PlayAsync", '
-                    . var_export(json_encode(['k' => $k, 'f' => ($_GET['f'] ?? '0') === '1']), true) . ');');
+                    . var_export(json_encode(['k' => $k, 'f' => ($_GET['f'] ?? '0') === '1', 's' => $this->alt ? 1 : 0]), true) . ');');
                 echo '{"ok":true}';
                 return;
             case 'cmd':
@@ -810,9 +875,41 @@ class PlexMediathek extends IPSModuleStrict
 
     // ------------------------------------------------------------------ Server type
 
+    /** true while a request is handled for the second media server */
+    private bool $alt = false;
+
+    /** Second media server configured (always of the other type than the main server). */
+    private function AltOn(): bool
+    {
+        return $this->ReadPropertyBoolean('AltEnabled') && trim($this->ReadPropertyString('AltURL')) !== ''
+            && trim($this->ReadPropertyString('AltToken')) !== '';
+    }
+
+    /** Selects the server for this request: 0 main, 1 second (falls back to main if not configured). */
+    private function UseServer(int $server): void
+    {
+        $this->alt = $server === 1 && $this->AltOn();
+    }
+
+    /** Server dependent property of the current server; for the second server title and app ID use the defaults. */
+    private function P(string $name): string
+    {
+        if (!$this->alt) {
+            return $this->ReadPropertyString($name);
+        }
+        $map = ['ServerURL' => 'AltURL', 'Token' => 'AltToken', 'PlayerID' => 'AltPlayer', 'JellyfinUser' => 'AltUser'];
+        return isset($map[$name]) ? $this->ReadPropertyString($map[$name]) : '';
+    }
+
+    /** Name of a cache attribute of the current server. */
+    private function A(string $name): string
+    {
+        return $this->alt ? 'Alt' . $name : $name;
+    }
+
     private function JF(): bool
     {
-        return $this->ReadPropertyInteger('ServerType') === 1;
+        return ($this->ReadPropertyInteger('ServerType') === 1) !== $this->alt;
     }
 
     /** "Plex" or "Jellyfin" */
@@ -874,8 +971,8 @@ class PlexMediathek extends IPSModuleStrict
     /** @return array{0:int,1:string} */
     private function JfReq(string $path, string $method = 'GET', int $timeout = 8): array
     {
-        [$c, $b] = $this->Http($method, rtrim($this->ReadPropertyString('ServerURL'), '/') . $path, '',
-            ['Accept: application/json', 'Authorization: MediaBrowser Token="' . trim($this->ReadPropertyString('Token')) . '"'], $timeout);
+        [$c, $b] = $this->Http($method, rtrim($this->P('ServerURL'), '/') . $path, '',
+            ['Accept: application/json', 'Authorization: MediaBrowser Token="' . trim($this->P('Token')) . '"'], $timeout);
         if ($c < 200 || $c > 299) {
             $this->SendDebug('Jellyfin', "$method $path -> $c", 0);
         }
@@ -884,7 +981,7 @@ class PlexMediathek extends IPSModuleStrict
 
     private function JfJson(string $path): ?array
     {
-        if (trim($this->ReadPropertyString('Token')) === '') {
+        if (trim($this->P('Token')) === '') {
             return null;
         }
         [$c, $b] = $this->JfReq($path);
@@ -897,7 +994,7 @@ class PlexMediathek extends IPSModuleStrict
 
     private function JfUser(): string
     {
-        return $this->Key($this->ReadPropertyString('JellyfinUser'));
+        return $this->Key($this->P('JellyfinUser'));
     }
 
     private const JF_FIELDS = 'Overview,OriginalTitle,DateCreated,RecursiveItemCount,ChildCount,OfficialRating,ProductionYear,ParentId';
@@ -962,7 +1059,7 @@ class PlexMediathek extends IPSModuleStrict
     /** Jellyfin session of the selected player (DeviceId), null if the app is not open. */
     private function JfSession(): ?array
     {
-        $dev = $this->ReadPropertyString('PlayerID');
+        $dev = $this->P('PlayerID');
         foreach ($this->JfJson('/Sessions?activeWithinSeconds=120') ?? [] as $s) {
             if ((string)($s['DeviceId'] ?? '') === $dev && !empty($s['SupportsRemoteControl'])) {
                 return $s;
@@ -976,17 +1073,17 @@ class PlexMediathek extends IPSModuleStrict
     /** @return array{0:int,1:string} HTTP code and body */
     private function Plex(string $path, string $method = 'GET', bool $toPlayer = false, int $timeout = 8): array
     {
-        $h = "Accept: application/json\r\nX-Plex-Token: " . $this->ReadPropertyString('Token') . "\r\n"
+        $h = "Accept: application/json\r\nX-Plex-Token: " . $this->P('Token') . "\r\n"
             . 'X-Plex-Client-Identifier: symcon-plexmediathek-' . $this->InstanceID . "\r\n"
             . "X-Plex-Product: Symcon Plex Mediathek\r\nX-Plex-Device-Name: Symcon\r\nX-Plex-Platform: Linux\r\nX-Plex-Version: 1.0\r\n";
         if ($toPlayer) {
-            $h .= 'X-Plex-Target-Client-Identifier: ' . $this->ReadPropertyString('PlayerID') . "\r\n";
+            $h .= 'X-Plex-Target-Client-Identifier: ' . $this->P('PlayerID') . "\r\n";
         }
         $ctx = stream_context_create([
             'http' => ['method' => $method, 'header' => $h, 'timeout' => $timeout, 'ignore_errors' => true, 'content' => ''],
             'ssl'  => ['verify_peer' => false, 'verify_peer_name' => false],
         ]);
-        $base = rtrim($this->ReadPropertyString('ServerURL'), '/');
+        $base = rtrim($this->P('ServerURL'), '/');
         $body = @file_get_contents($base . $path, false, $ctx);
         $code = 0;
         foreach ($http_response_header ?? [] as $line) {
@@ -1002,7 +1099,7 @@ class PlexMediathek extends IPSModuleStrict
 
     private function PlexJson(string $path): ?array
     {
-        if ($this->ReadPropertyString('Token') === '') {
+        if ($this->P('Token') === '') {
             return null;
         }
         [$code, $body] = $this->Plex($path);
@@ -1016,7 +1113,7 @@ class PlexMediathek extends IPSModuleStrict
     /** @return array{id:string,name:string} */
     private function ServerInfo(): array
     {
-        $info = json_decode($this->ReadAttributeString('ServerInfo'), true);
+        $info = json_decode($this->ReadAttributeString($this->A('ServerInfo')), true);
         if (is_array($info) && ($info['id'] ?? '') !== '') {
             return $info;
         }
@@ -1028,7 +1125,7 @@ class PlexMediathek extends IPSModuleStrict
             $info = ['id' => (string)($mc['machineIdentifier'] ?? ''), 'name' => (string)($mc['friendlyName'] ?? 'Plex')];
         }
         if ($info['id'] !== '') {
-            $this->WriteAttributeString('ServerInfo', (string)json_encode($info));
+            $this->WriteAttributeString($this->A('ServerInfo'), (string)json_encode($info));
         }
         return $info;
     }
@@ -1037,7 +1134,7 @@ class PlexMediathek extends IPSModuleStrict
     private function FindPlayers(): array
     {
         $players = [];
-        $token = $this->ReadPropertyString('Token');
+        $token = $this->P('Token');
         if ($token === '') {
             return $players;
         }
@@ -1068,28 +1165,28 @@ class PlexMediathek extends IPSModuleStrict
 
     private function PlayerName(): string
     {
-        $t = trim($this->ReadPropertyString('PlayerTitle'));
+        $t = trim($this->P('PlayerTitle'));
         if ($t !== '') {
             return $t;
         }
-        $info = json_decode($this->ReadAttributeString('ServerInfo'), true) ?: [];
+        $info = json_decode($this->ReadAttributeString($this->A('ServerInfo')), true) ?: [];
         if (($info['player'] ?? '') !== '') {
             return $info['player'];
         }
         $name = '';
         foreach ($this->JF() ? [] : ($this->PlexJson('/clients')['Server'] ?? []) as $c) {
-            if ((string)$c['machineIdentifier'] === $this->ReadPropertyString('PlayerID')) {
+            if ((string)$c['machineIdentifier'] === $this->P('PlayerID')) {
                 $name = (string)$c['name'];
             }
         }
         if ($name === '') {
-            $name = (string)($this->FindPlayers()[$this->ReadPropertyString('PlayerID')] ?? '');
+            $name = (string)($this->FindPlayers()[$this->P('PlayerID')] ?? '');
             $name = trim(explode(' – ', $name)[0]);
         }
         $name = preg_replace('/\.[A-Z0-9]{6,}$/', '', $name);   // e.g. „LG OLED55B68LA.DEUQLJP“
         if ($name !== '' && ($info['id'] ?? '') !== '') {
             $info['player'] = $name;
-            $this->WriteAttributeString('ServerInfo', (string)json_encode($info));
+            $this->WriteAttributeString($this->A('ServerInfo'), (string)json_encode($info));
         }
         return $name !== '' ? $name : 'TV';
     }
@@ -1099,7 +1196,7 @@ class PlexMediathek extends IPSModuleStrict
         if ($this->JF()) {
             return $this->JfSession() !== null;
         }
-        $id = $this->ReadPropertyString('PlayerID');
+        $id = $this->P('PlayerID');
         foreach ($this->PlexJson('/clients')['Server'] ?? [] as $c) {
             if ((string)$c['machineIdentifier'] === $id) {
                 return true;
@@ -1406,7 +1503,7 @@ class PlexMediathek extends IPSModuleStrict
     /** URI of the Plex app from the app list of the TV ('' if not found). */
     private function SonyPlexUri(): string
     {
-        $id = trim($this->ReadPropertyString('PlexAppID'));
+        $id = trim($this->P('PlexAppID'));
         if ($id !== '' && $id !== 'cdp-30') {
             return $id;
         }
@@ -1434,7 +1531,7 @@ class PlexMediathek extends IPSModuleStrict
 
     private function RokuPlexId(): string
     {
-        $id = trim($this->ReadPropertyString('PlexAppID'));
+        $id = trim($this->P('PlexAppID'));
         if ($id !== '' && $id !== 'cdp-30') {
             return $id;
         }
@@ -1704,7 +1801,7 @@ class PlexMediathek extends IPSModuleStrict
     /** @return list<array{k:string,typ:string,titel:string,gruppe:string,unter:string,show:bool,lock:bool}> */
     private function Sections(bool $all = false): array
     {
-        $cache = json_decode($this->ReadAttributeString('Sections'), true);
+        $cache = json_decode($this->ReadAttributeString($this->A('Sections')), true);
         if (!is_array($cache) || time() - (int)($cache['t'] ?? 0) > self::SECTIONS_MAX_AGE) {
             if ($this->JF()) {
                 $views = $this->JfUser() !== '' ? $this->JfJson('/Users/' . $this->JfUser() . '/Views') : null;
@@ -1716,7 +1813,7 @@ class PlexMediathek extends IPSModuleStrict
                             $cache['s'][] = ['k' => (string)$v['Id'], 'typ' => $typ, 'titel' => trim((string)$v['Name'])];
                         }
                     }
-                    $this->WriteAttributeString('Sections', (string)json_encode($cache));
+                    $this->WriteAttributeString($this->A('Sections'), (string)json_encode($cache));
                 } elseif (!is_array($cache)) {
                     return [];
                 }
@@ -1731,7 +1828,7 @@ class PlexMediathek extends IPSModuleStrict
                         $cache['s'][] = ['k' => (string)$d['key'], 'typ' => (string)$d['type'], 'titel' => trim((string)$d['title'])];
                     }
                 }
-                $this->WriteAttributeString('Sections', (string)json_encode($cache));
+                $this->WriteAttributeString($this->A('Sections'), (string)json_encode($cache));
             } elseif (!is_array($cache)) {
                 return [];
             }
@@ -1928,6 +2025,17 @@ class PlexMediathek extends IPSModuleStrict
     /** Title playing on the selected player ('' if nothing). */
     private function NowPlaying(): string
     {
+        $text = $this->NowPlayingText();
+        if ($text === '' && $this->AltOn()) {
+            $this->UseServer(1);
+            $text = $this->NowPlayingText();
+            $this->UseServer(0);
+        }
+        return $text;
+    }
+
+    private function NowPlayingText(): string
+    {
         if ($this->JF()) {
             $i = $this->NowPlayingJellyfin();
             if ($i === null) {
@@ -1940,7 +2048,7 @@ class PlexMediathek extends IPSModuleStrict
         }
         $mc = $this->PlexJson('/status/sessions');
         foreach ($mc['Metadata'] ?? [] as $m) {
-            if (($m['Player']['machineIdentifier'] ?? '') !== $this->ReadPropertyString('PlayerID')) {
+            if (($m['Player']['machineIdentifier'] ?? '') !== $this->P('PlayerID')) {
                 continue;
             }
             if ($this->Locked((string)($m['librarySectionID'] ?? ''))) {
@@ -2082,6 +2190,13 @@ class PlexMediathek extends IPSModuleStrict
         if ($i === null) {
             $i = $this->NowPlayingJellyfin();
         }
+        if ($i === null && $this->AltOn()) {
+            // second media server (Plex | Jellyfin switch)
+            $this->UseServer(1);
+            $m2 = $this->JF() ? null : $this->PlexJson('/status/sessions');
+            $i = $this->JF() ? $this->NowPlayingJellyfin() : ($m2 !== null ? $this->NowPlayingPlex($m2) : null);
+            $this->UseServer(0);
+        }
         if ($i === null) {
             return $mc === null && $this->JF() === false ? $small('⚠', $esc($this->Translate('Plex server not reachable'))) : $small('📺', $esc($this->Translate('Nothing playing')));
         }
@@ -2135,7 +2250,7 @@ class PlexMediathek extends IPSModuleStrict
     {
         $m = null;
         foreach ($mc['Metadata'] ?? [] as $s) {
-            if (($s['Player']['machineIdentifier'] ?? '') === $this->ReadPropertyString('PlayerID')) {
+            if (($s['Player']['machineIdentifier'] ?? '') === $this->P('PlayerID')) {
                 $m = $s;
                 break;
             }
@@ -2182,8 +2297,8 @@ class PlexMediathek extends IPSModuleStrict
     private function NowPlayingJellyfin(): ?array
     {
         $main = $this->JF();   // Jellyfin as media server: selected player; otherwise optional additional Jellyfin server
-        $url = rtrim(trim($this->ReadPropertyString($main ? 'ServerURL' : 'JellyfinURL')), '/');
-        $key = trim($this->ReadPropertyString($main ? 'Token' : 'JellyfinKey'));
+        $url = rtrim(trim($main ? $this->P('ServerURL') : $this->ReadPropertyString('JellyfinURL')), '/');
+        $key = trim($main ? $this->P('Token') : $this->ReadPropertyString('JellyfinKey'));
         if ($url === '' || $key === '') {
             return null;
         }
@@ -2197,7 +2312,7 @@ class PlexMediathek extends IPSModuleStrict
             if (empty($x['NowPlayingItem'])) {
                 continue;
             }
-            if ($main ? (string)($x['DeviceId'] ?? '') === $this->ReadPropertyString('PlayerID')
+            if ($main ? (string)($x['DeviceId'] ?? '') === $this->P('PlayerID')
                 : ($device === '' || stripos((string)($x['DeviceName'] ?? ''), $device) !== false)) {
                 $s = $x;
                 break;
@@ -2398,7 +2513,7 @@ class PlexMediathek extends IPSModuleStrict
     {
         $sections = array_map(static fn($s) => ['k' => $s['k'], 'typ' => $s['typ'], 'titel' => $s['titel'], 'gruppe' => $s['gruppe'],
             'unter' => $s['unter'], 'lock' => $s['lock']], $this->Sections());
-        $server = trim($this->ReadPropertyString('ServerTitle'));
+        $server = trim($this->P('ServerTitle'));
         if ($server === '') {
             $server = $this->ServerInfo()['name'] ?? $this->Srv();
         }
@@ -2411,8 +2526,11 @@ class PlexMediathek extends IPSModuleStrict
         foreach ($words as $w) {
             $l[$w] = $this->TS($w);
         }
+        $main = $this->ReadPropertyInteger('ServerType') === 1 ? 'Jellyfin' : 'Plex';
         $cfg = json_encode([
             'srv'   => strtolower($this->Srv()),
+            's'     => $this->alt ? 1 : 0,
+            'sw'    => $this->AltOn() ? [$main, $main === 'Plex' ? 'Jellyfin' : 'Plex'] : [],
             'hook'  => $this->HookPath(),
             'sek'   => $sections,
             'sort'  => $this->ReadPropertyString('DefaultSort'),
