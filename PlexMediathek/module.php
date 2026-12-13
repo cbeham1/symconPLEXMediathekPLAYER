@@ -2521,7 +2521,7 @@ class PlexMediathek extends IPSModuleStrict
             'This category is protected.', 'Enter code', 'Enter security code', 'No connection', 'Play on TV', 'Resume', 'From the start',
             'Continue', 'Play', 'Season', 'Seasons', 'Episodes', 'watched', 'Genre', 'Director', 'Starring', 'at', 'remaining', 'titles',
             'No episodes', 'Loading episodes …', 'Command not received (Plex app open?)', 'TV on', 'TV off', 'Ready', 'Lock again',
-            'Library on %s with %s'];
+            'Library on %s with %s', 'Pause', 'Stop', 'Continue playback'];
         $l = [];
         foreach ($words as $w) {
             $l[$w] = $this->TS($w);

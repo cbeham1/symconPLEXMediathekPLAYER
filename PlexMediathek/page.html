@@ -5,7 +5,16 @@
 .titel{display:flex;align-items:center;gap:14px;padding:12px 14px 2px;font-size:19px;color:#cfdbe6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .titel b{color:#fff;font-weight:700}.titel svg{height:30px;flex:none;margin-top:-4px}
 .titel #titel{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.seg.sw{margin-left:auto}.seg.sw .b{padding:6px 14px;font-size:14px}
+.seg.sw{flex:none}.seg.sw .b{padding:6px 14px;font-size:14px}
+.ctl{flex:none;display:flex;align-items:center;gap:10px;margin-left:auto;background:#0e141a;border:1px solid #26323e;border-radius:24px;padding:4px 5px 4px 14px;max-width:46%}
+.ctl .st{min-width:0;font-size:13.5px;color:#cfdbe6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:8px}
+.ctl .st i{flex:none;width:8px;height:8px;border-radius:50%;background:#5a6b7b}.ctl .st i.on{background:#3fb950;box-shadow:0 0 8px #3fb950aa}
+.ctl .st i.busy{background:#e5a00d;animation:pu 1s ease-in-out infinite}@keyframes pu{50%{opacity:.3}}
+.ctl .kn{display:flex;gap:4px;flex:none}
+.ctl .kn span{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#cfdbe6;background:#1d2731;transition:background .15s,color .15s,transform .1s}
+.ctl .kn span:hover{background:#e5a00d;color:#17110a}.ctl .kn span:active{transform:scale(.9)}
+.ctl .kn svg{width:14px;height:14px;fill:currentColor}
+@media(max-width:900px){.ctl .st{display:none}.ctl{padding-left:5px}}
 .seg.sw .b.an.jf{background:linear-gradient(90deg,#aa5cc3,#00a4dc);color:#fff;box-shadow:0 2px 8px #00a4dc55}
 .kopf{display:flex;flex-wrap:nowrap;gap:12px;align-items:center;padding:10px 12px;overflow-x:auto;scrollbar-width:none}
 .kopf::-webkit-scrollbar{display:none}
@@ -36,7 +45,7 @@ select{flex:none;padding:0 10px;cursor:pointer;outline:none}
 .reihe{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
 .b{background:#1d2731;border:1px solid #2c3a47;color:#cfdbe6;border-radius:16px;padding:5px 12px;cursor:pointer;font-size:13px;user-select:none}
 .b.an{background:#2f6fa3;border-color:#3d86c2;color:#fff}.b.klein{padding:3px 9px;font-size:12px}
-.raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px;padding:12px 10px 70px}
+.raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px;padding:12px 10px 20px}
 .k{cursor:pointer;position:relative}.k img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;background:#1d2731;display:block}
 .k .ti{font-size:14px;margin-top:5px;line-height:1.25;max-height:2.5em;overflow:hidden}.k .un{font-size:12.5px;color:#7f93a6;margin-top:2px}
 .k .gs{position:absolute;top:4px;right:4px;background:#1f8f5f;color:#fff;border-radius:10px;font-size:11px;padding:1px 6px}
@@ -77,7 +86,12 @@ select{flex:none;padding:0 10px;cursor:pointer;outline:none}
 <div class="top">
 <div class="titel"><svg viewBox="0 0 66 32" aria-label="plex"><text x="0" y="25" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="700" fill="#fff" letter-spacing="-.5">ple</text>
 <polygon points="44,10.5 50.5,10.5 57,17.75 50.5,25 44,25 50.5,17.75" fill="#e5a00d"/><polygon points="53.8,14.2 57.5,10.5 64,10.5 57,17.75" fill="#fff"/><polygon points="57,17.75 64,25 57.5,25 53.8,21.3" fill="#fff"/></svg>
-<span id="titel"></span><div class="seg sw" id="sw" style="display:none"></div></div>
+<span id="titel"></span>
+<div class="ctl"><span class="st"><i id="sti"></i><span id="st"></span></span><span class="kn">
+<span id="kp" onclick="cmd('pause')"><svg viewBox="0 0 16 16"><rect x="3" y="2" width="3.6" height="12" rx="1"/><rect x="9.4" y="2" width="3.6" height="12" rx="1"/></svg></span>
+<span id="kw" onclick="cmd('play')"><svg viewBox="0 0 16 16"><path d="M4 2.2v11.6a.8.8 0 0 0 1.2.7l9.3-5.8a.8.8 0 0 0 0-1.4L5.2 1.5A.8.8 0 0 0 4 2.2z"/></svg></span>
+<span id="ks" onclick="cmd('stop')"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/></svg></span></span></div>
+<div class="seg sw" id="sw" style="display:none"></div></div>
 <div class="kopf"><div class="seg" id="gr"></div><div class="seg u" id="un"></div>
 <div class="such"><span>⌕</span><input type="search" id="such"></div>
 <select id="sort"></select>
@@ -85,8 +99,6 @@ select{flex:none;padding:0 10px;cursor:pointer;outline:none}
 </div>
 <div class="raster" id="ras"></div>
 <div class="ov" id="ov"><div class="dlg" id="dlg"></div></div>
-<div class="fuss"><span class="st" id="st"></span>
-<span class="b klein" onclick="cmd('pause')">⏸</span><span class="b klein" onclick="cmd('play')">▶</span><span class="b klein" onclick="cmd('stop')">⏹</span></div>
 <script>
 /*CFG*/
 var H=CFG.hook,SEK=CFG.sek,daten=[],ungesehen=false,lauf=null,TOK='';
@@ -108,7 +120,7 @@ if(CFG.srv=='jellyfin'){document.title='Jellyfin';var lg=document.querySelector(
  +'<text x="0" y="24" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" fill="url(#jg)" letter-spacing="-.3">jellyfin</text>'}
 document.getElementById('such').placeholder=T('Search titles …');
 document.getElementById('sort').innerHTML=[['t','A – Z'],['a','Newest'],['y','Year'],['r','Rating']].map(function(o){return '<option value="'+o[0]+'"'+(o[0]==CFG.sort?' selected':'')+'>'+e(T(o[1]))+'</option>'}).join('');
-document.getElementById('ung').textContent='◌ '+T('Unwatched');document.getElementById('sperr').title=T('Lock again');
+document.getElementById('ung').textContent='◌ '+T('Unwatched');document.getElementById('kp').title=T('Pause');document.getElementById('kw').title=T('Continue playback');document.getElementById('ks').title=T('Stop');document.getElementById('sperr').title=T('Lock again');
 document.getElementById('st').textContent=T('Ready');document.getElementById('ras').innerHTML='<div class="leer">'+e(T('Loading …'))+'</div>';
 var gruppen=[];SEK.forEach(function(s){if(gruppen.indexOf(s.gruppe)<0)gruppen.push(s.gruppe)});
 var gAkt=localStorage.getItem(P+'g'),sAkt=localStorage.getItem(P+'s');if(gruppen.indexOf(gAkt)<0)gAkt=gruppen[0];
@@ -195,7 +207,8 @@ function folgen(f){var fl=document.getElementById('fl');if(!fl)return;if(!f.leng
 function spiel(k,f){get('a=play&k='+k+'&f='+f,function(r){if(r&&r.locked){TOK='';kopf();pin(function(){spiel(k,f)});return}zu();status()})}
 function cmd(c){get('a=cmd&c='+c,function(r){if(r&&!r.ok)document.getElementById('st').textContent=T('Command not received (Plex app open?)')})}
 function status(){clearTimeout(lauf);get('a=status',function(s){if(!s)return;var t=document.getElementById('st');
- t.innerHTML=(s.busy?'<span class="dreh"></span>':'')+e(s.text||(s.tv===true?T('TV on'):s.tv===false?T('TV off'):T('Ready')));
+ t.textContent=s.text||(s.tv===true?T('TV on'):s.tv===false?T('TV off'):T('Ready'));t.parentNode.title=t.textContent;
+ document.getElementById('sti').className=s.busy?'busy':s.tv===true?'on':'';
  lauf=setTimeout(status,s.busy?1500:15000)})}
 kopf();if(istLock()){var fr=SEK.filter(function(s){return s.gruppe==gAkt&&!s.lock})[0]||SEK.filter(function(s){return !s.lock})[0];if(fr){gAkt=fr.gruppe;sAkt=fr.k;kopf()}}
 if(!SEK.length)document.getElementById('ras').innerHTML='<div class="leer">'+e(T('Plex not reachable'))+'</div>';else laden();
