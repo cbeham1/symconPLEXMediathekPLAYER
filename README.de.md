@@ -11,7 +11,7 @@ durchsuchen und einen Film oder eine Serienfolge mit einem Fingertipp **am Ferns
 
 ## Funktionen
 
-* **Plex oder Jellyfin** als Server wählbar; Knopf **„Server im Netzwerk suchen“** findet beide automatisch
+* **Plex oder Jellyfin** als Server wählbar – oder **beide in einer Kachel** mit Umschalter; Knopf **„Server im Netzwerk suchen“** findet beide automatisch
 * Titelzeile „Mediathek auf *Server* mit *Fernseher*“ (Namen vom Server oder frei wählbar)
 * Bibliotheken als Gruppen und Kategorien (z. B. „Filme Kinder“ → **Filme › Kinder**), Reihenfolge und Anzeige je Bibliothek einstellbar
 * Cover-Raster mit Suche, Sortierung (A–Z, neueste, Jahr, Bewertung), Filter „Ungesehen“, Häkchen für Gesehenes und Fortschrittsbalken
@@ -58,8 +58,12 @@ Die Seite ist auch direkt im Browser erreichbar: `http://<symcon>:3777/hook/plex
   Zum Abspielen muss die Jellyfin-App am TV laufen und angemeldet sein – das Modul startet sie bei der eingebauten TV-Steuerung selbst
   (LG: `org.jellyfin.webos`, Samsung: `AprZAARz4r.Jellyfin`, Sony/Roku: aus der App-Liste).
 * PIN-Schutz, Serien, Weiterschauen, „Jetzt läuft“ und Durchsagen funktionieren wie bei Plex.
-* Wer Plex **und** Jellyfin nutzt, legt zwei Instanzen an (unterschiedliche WebHook-Pfade, z. B. `/hook/jellyfinmediathek`).
-  Bei einer Plex-Instanz kann „Jetzt läuft“ zusätzlich einen Jellyfin-Server anzeigen (Anzeige › Jellyfin-Adresse, API-Schlüssel, Gerätename).
+* **Plex und Jellyfin in einer Kachel:** unter „Zweiter Medienserver“ den jeweils anderen Server eintragen (Adresse, Token bzw.
+  API-Schlüssel, übernehmen, Formular neu öffnen, Benutzer und Player wählen). In der Titelzeile der Kachel erscheint dann ein
+  Umschalter **Plex | Jellyfin**; die Auswahl bleibt pro Gerät gespeichert. TV-Steuerung, PIN und Anzeige gelten für beide,
+  die Bibliotheken des zweiten Servers stehen unter „Bibliotheken und PIN“ mit dem Servernamen (PIN-Schutz dort eigens setzen).
+  „Server im Netzwerk suchen“ trägt einen gefundenen Server des anderen Typs automatisch als zweiten Server ein.
+* Alternativ zwei getrennte Instanzen (unterschiedliche WebHook-Pfade, z. B. `/hook/jellyfinmediathek`).
 
 ## Plex-Token und Server-Adresse – Schritt für Schritt
 

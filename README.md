@@ -10,7 +10,7 @@ If the TV is off, the module switches it on first and starts the app. **Deutsch:
 
 ## Features
 
-* **Plex or Jellyfin** as server; button **“Search servers in the network”** finds both automatically
+* **Plex or Jellyfin** as server – or **both in one tile** with a switch; button **“Search servers in the network”** finds both automatically
 * Title row “Library on *server* with *TV*” (names from the server or freely selectable)
 * Libraries as groups and categories (e.g. “Movies Kids” → **Movies › Kids**), order and visibility per library
 * Cover grid with search, sorting (A–Z, newest, year, rating), “Unwatched” filter, check mark for watched titles and progress bar
@@ -57,8 +57,11 @@ The page can also be opened directly in a browser: `http://<symcon>:3777/hook/pl
   Jellyfin app on the TV must be running and signed in – with the built-in TV control the module starts it
   (LG: `org.jellyfin.webos`, Samsung: `AprZAARz4r.Jellyfin`, Sony/Roku: from the app list).
 * PIN protection, series, continue watching, “Now playing” and announcements work like with Plex.
-* If you use Plex **and** Jellyfin, create two instances (different WebHook paths, e.g. `/hook/jellyfinmediathek`).
-  A Plex instance can additionally show a Jellyfin server in “Now playing” (Display › Jellyfin address, API key, device name).
+* **Plex and Jellyfin in one tile:** under “Second media server” enter the other server (address, token or API key, apply, reopen the
+  form, select user and player). A switch **Plex | Jellyfin** appears in the title row of the tile; the choice is kept per device.
+  TV control, PIN and display settings are shared; the libraries of the second server are listed under “Libraries and PIN” with the
+  server name (set the PIN protection there too). “Search servers in the network” enters a found server of the other type as second server.
+* Alternatively two separate instances (different WebHook paths, e.g. `/hook/jellyfinmediathek`).
 
 ## Plex token and server address – step by step
 
