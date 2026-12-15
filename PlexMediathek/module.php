@@ -14,6 +14,7 @@ declare(strict_types=1);
 class PlexMediathek extends IPSModuleStrict
 {
     private const LIST_MAX_AGE = 600;      // s
+    private const LIST_KEEP_AGE = 604800;  // s, a full list is kept this long if the server answers empty
     private const SECTIONS_MAX_AGE = 3600; // s
     private const WEBOS_DEVICE = '{4E7979D8-52BE-43A9-9B4D-BDD8702D67ED}'; // LG WebOS module (optional, only for taking over the pairing)
     private const LG_PERMISSIONS = ['LAUNCH', 'LAUNCH_WEBAPP', 'APP_TO_APP', 'CLOSE', 'READ_APP_STATUS', 'READ_RUNNING_APPS',
@@ -784,7 +785,9 @@ class PlexMediathek extends IPSModuleStrict
                     echo '{"locked":true}';
                     return;
                 }
-                echo json_encode($this->Items($k), JSON_UNESCAPED_UNICODE);
+                $stale = false;
+                $items = $this->Items($k, $stale);
+                echo json_encode($stale ? ['stale' => true, 'items' => $items] : $items, JSON_UNESCAPED_UNICODE);
                 return;
             case 'episodes':
                 if ($this->JF()) {
@@ -1876,7 +1879,7 @@ class PlexMediathek extends IPSModuleStrict
         return false;
     }
 
-    private function Items(string $key): array
+    private function Items(string $key, bool &$stale = false): array
     {
         $file = $this->Dir() . 'list_' . $key . '.json';
         if (is_file($file) && time() - filemtime($file) < self::LIST_MAX_AGE) {
@@ -1893,8 +1896,12 @@ class PlexMediathek extends IPSModuleStrict
             $mc = $this->PlexJson('/library/sections/' . $key . '/all?includeGuids=0');
             $l = $mc === null ? null : array_map([$this, 'Entry'], $mc['Metadata'] ?? []);
         }
-        if ($l === null) {
-            return is_file($file) ? (json_decode((string)file_get_contents($file), true) ?: []) : [];
+        // Server not reachable, or still starting (empty answer although the last list was full):
+        // keep the last list and do not overwrite it, the tile shows a hint
+        $old = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
+        if ($l === null || ($l === [] && is_array($old) && $old !== [] && time() - filemtime($file) < self::LIST_KEEP_AGE)) {
+            $stale = true;
+            return is_array($old) ? $old : [];
         }
         file_put_contents($file, json_encode($l, JSON_UNESCAPED_UNICODE));
         return $l;
@@ -2521,7 +2528,7 @@ class PlexMediathek extends IPSModuleStrict
             'This category is protected.', 'Enter code', 'Enter security code', 'No connection', 'Play on TV', 'Resume', 'From the start',
             'Continue', 'Play', 'Season', 'Seasons', 'Episodes', 'watched', 'Genre', 'Director', 'Starring', 'at', 'remaining', 'titles',
             'No episodes', 'Loading episodes …', 'Command not received (Plex app open?)', 'TV on', 'TV off', 'Ready', 'Lock again',
-            'Library on %s with %s', 'Pause', 'Stop', 'Continue playback'];
+            'Library on %s with %s', 'Pause', 'Stop', 'Continue playback', 'server not responding – last list'];
         $l = [];
         foreach ($words as $w) {
             $l[$w] = $this->TS($w);
