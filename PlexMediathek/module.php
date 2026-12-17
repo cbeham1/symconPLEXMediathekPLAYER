@@ -32,6 +32,31 @@ class PlexMediathek extends IPSModuleStrict
     private const PLEX_TOKEN_HINT = 'Plex token: Plex Web › any title › ⋯ › Get Info › View XML – the value of X-Plex-Token in the address.';
     private const JF_KEY_HINT = 'Jellyfin API key: Jellyfin Dashboard › API keys › + (any name, e.g. Symcon).';
 
+    public function Destroy(): void
+    {
+        // remove the own cache folder (covers, lists) – only <kernel>/plexmediathek/<InstanceID>
+        $d = IPS_GetKernelDir() . 'plexmediathek' . DIRECTORY_SEPARATOR . $this->InstanceID;
+        if (is_dir($d)) {
+            foreach (glob($d . DIRECTORY_SEPARATOR . '*') ?: [] as $f) {
+                if (is_file($f)) {
+                    @unlink($f);
+                }
+            }
+            @rmdir($d);
+        }
+        // remove the own hook entry
+        $ids = IPS_GetInstanceListByModuleID('{015A6EB8-D6E5-4B93-B496-0D3F77AE9FE1}');
+        if (count($ids) > 0) {
+            $hooks = json_decode((string)IPS_GetProperty($ids[0], 'Hooks'), true) ?: [];
+            $left = array_values(array_filter($hooks, fn($h) => (int)($h['TargetID'] ?? 0) !== $this->InstanceID));
+            if ($left !== $hooks) {
+                IPS_SetProperty($ids[0], 'Hooks', (string)json_encode($left));
+                IPS_ApplyChanges($ids[0]);
+            }
+        }
+        parent::Destroy();
+    }
+
     public function Create(): void
     {
         parent::Create();
@@ -485,8 +510,8 @@ class PlexMediathek extends IPSModuleStrict
             case 9:
                 $s = $this->AdbConnect(60);
                 if ($s === null) {
-                    return $this->adbError === 'auth' ? $this->Translate('Pairing failed or declined on the TV.')
-                        : $this->Translate('Device not reachable – ADB debugging on and the IP address right?');
+                    return $this->adbError === 'gmp' ? $this->Translate('The PHP extension gmp needed for ADB is missing in this Symcon installation.') : ($this->adbError === 'auth' ? $this->Translate('Pairing failed or declined on the TV.')
+                        : $this->Translate('Device not reachable – ADB debugging on and the IP address right?'));
                 }
                 fclose($s);
                 $ok = true;
@@ -540,8 +565,8 @@ class PlexMediathek extends IPSModuleStrict
             case 9:
                 $awake = $this->AdbAwake();
                 if ($awake === null) {
-                    return $this->adbError === 'auth' ? $this->Translate('Device reachable but not paired – please „Pair with TV“ and allow it on the TV.')
-                        : $this->Translate('Device not reachable – ADB debugging on and the IP address right?');
+                    return $this->adbError === 'gmp' ? $this->Translate('The PHP extension gmp needed for ADB is missing in this Symcon installation.') : ($this->adbError === 'auth' ? $this->Translate('Device reachable but not paired – please „Pair with TV“ and allow it on the TV.')
+                        : $this->Translate('Device not reachable – ADB debugging on and the IP address right?'));
                 }
                 $model = trim((string)$this->AdbShell('getprop ro.product.model'));
                 $pkg = $this->AdbPackage();
@@ -565,14 +590,14 @@ class PlexMediathek extends IPSModuleStrict
         if ($key !== '') {
             $this->WriteAttributeString('LGClientKey', $key);
         }
-        IPS_SetProperty($this->InstanceID, 'LGHost', (string)@IPS_GetProperty($id, 'DEVICE_IP'));
+        // store review: properties belong to the user – only fill the form, the user applies the changes
+        $this->UpdateFormField('LGHost', 'value', (string)@IPS_GetProperty($id, 'DEVICE_IP'));
         $mac = (string)@IPS_GetProperty($id, 'DEVICE_MAC');
         if ($mac !== '') {
-            IPS_SetProperty($this->InstanceID, 'WOLMac', $mac);
+            $this->UpdateFormField('WOLMac', 'value', $mac);
         }
-        IPS_SetProperty($this->InstanceID, 'PowerMode', 5);
-        IPS_ApplyChanges($this->InstanceID);
-        return sprintf($this->Translate('Taken over from #%d (%s). Please reopen the form.'), $id, IPS_GetName($id))
+        $this->UpdateFormField('PowerMode', 'value', 5);
+        return sprintf($this->Translate('Taken over from #%d (%s) into the form – please apply the changes.'), $id, IPS_GetName($id))
             . ($key === '' ? ' ' . $this->Translate('No pairing key found – please „Pair with TV“.') : '');
     }
 
@@ -2455,6 +2480,11 @@ class PlexMediathek extends IPSModuleStrict
      */
     private function AdbConnect(int $allow = 0)
     {
+        if (!function_exists('gmp_powm')) {
+            $this->adbError = 'gmp';
+            $this->SendDebug('ADB', 'PHP extension gmp missing', 0);
+            return null;
+        }
         $this->adbError = 'unreachable';
         $host = $this->TVHost();
         if ($host === '') {
@@ -2947,6 +2977,10 @@ class PlexMediathek extends IPSModuleStrict
 
     // ------------------------------------------------------------------ Covers
 
+    /**
+     * Cache folder of this instance (<kernel>/plexmediathek/<InstanceID>/): covers and library lists, so that the tile
+     * loads fast and does not load the media server on every view. Only this folder is written; it is removed in Destroy().
+     */
     private function Dir(): string
     {
         $d = IPS_GetKernelDir() . 'plexmediathek' . DIRECTORY_SEPARATOR . $this->InstanceID . DIRECTORY_SEPARATOR;
@@ -3984,12 +4018,19 @@ class PlexMediathek extends IPSModuleStrict
                 $cw = '<div style="' . $card . ';grid-column:span 2;justify-content:center"><div style="' . $lab . '">' . $esc($this->Translate('Continue watching')) . '</div>'
                     . '<div style="color:#9fb0bf;font-size:clamp(13px,2.8cqh,18px);margin-top:8px">' . $esc($this->Translate('Nothing started – time for something new.')) . '</div></div>';
             }
-            $new = '<div style="' . $card . '"><div style="' . $lab . '">' . $esc(sprintf($this->Translate('New this week · %d'), (int)($d['new'] ?? 0))) . '</div>'
-                . '<div style="display:flex;gap:8px;margin-top:auto;height:66%;min-height:0">';
-            foreach (array_slice($d['posters'] ?? [], 0, 3) as $img) {
-                $new .= '<img src="' . $img . '" style="height:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;box-shadow:0 8px 20px #0009;flex:none">';
+            // up to five posters as an overlapping deck across the whole card, newest in front, its title below
+            $ps = array_slice($d['posters'] ?? [], 0, 5);
+            $cnt = max(1, count($ps));
+            $w = round(100 / (1 + ($cnt - 1) * 0.62), 2);          // width so that all posters fit with 38 % overlap
+            $deck = '';
+            foreach ($ps as $i => $img) {
+                $deck .= '<img src="' . $img . '" style="width:' . $w . '%;aspect-ratio:2/3;object-fit:cover;border-radius:9px;box-shadow:6px 8px 18px #000b;flex:none;position:relative;z-index:' . (10 - $i)
+                    . ($i > 0 ? ';margin-left:-' . round($w * 0.38, 2) . '%;transform:scale(' . (1 - $i * 0.05) . ');transform-origin:left bottom;filter:brightness(' . (1 - $i * 0.1) . ')' : '') . '">';
             }
-            $new .= '</div></div>';
+            $new = '<div style="' . $card . '"><div style="' . $lab . '">' . $esc(sprintf($this->Translate('New this week · %d'), (int)($d['new'] ?? 0))) . '</div>'
+                . '<div style="flex:1;min-height:0;display:flex;align-items:flex-end;margin-top:clamp(6px,1.6cqh,12px);container-type:size"><div style="display:flex;align-items:flex-end;width:min(100%,calc(100cqh * ' . round(1 / 1.5 * (1 + ($cnt - 1) * 0.62), 3) . '))">' . $deck . '</div></div>'
+                . (($d['ptitles'][0] ?? '') !== '' ? '<div style="margin-top:8px;font-size:clamp(11px,2.3cqh,15px);color:#c7d2db;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' . $esc($d['ptitles'][0]) . '</div>' : '')
+                . '</div>';
             $kidsVar = @$this->GetIDForIdent('KidsToday');
             if ($kidsVar !== false && trim($this->ReadPropertyString('KidsUsers')) !== '') {
                 $min = (int)GetValueInteger($kidsVar);

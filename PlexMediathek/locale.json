@@ -410,7 +410,9 @@
             "Thursday": "Donnerstag",
             "Friday": "Freitag",
             "Saturday": "Samstag",
-            "Picture switchable in the tile (gear, kept per device)": "Ruhebild in der Kachel umschaltbar (Zahnrad, je Gerät gemerkt)"
+            "Picture switchable in the tile (gear, kept per device)": "Ruhebild in der Kachel umschaltbar (Zahnrad, je Gerät gemerkt)",
+            "Taken over from #%d (%s) into the form – please apply the changes.": "Aus #%d (%s) ins Formular übernommen – bitte Änderungen übernehmen.",
+            "The PHP extension gmp needed for ADB is missing in this Symcon installation.": "Die für ADB nötige PHP-Erweiterung gmp fehlt in dieser Symcon-Installation."
         }
     }
 }
