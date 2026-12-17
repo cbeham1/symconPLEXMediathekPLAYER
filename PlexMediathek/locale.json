@@ -396,7 +396,20 @@
             "Louder": "Lauter",
             "Quieter": "Leiser",
             "Design": "Design",
-            "LG webOS (built in): pair once more with „Pair with TV“ so that volume, channels, inputs and the arrow keys are allowed.": "LG webOS (eingebaut): einmal neu „Mit TV koppeln“, damit Lautstärke, Kanäle, Eingänge und Pfeiltasten erlaubt sind."
+            "LG webOS (built in): pair once more with „Pair with TV“ so that volume, channels, inputs and the arrow keys are allowed.": "LG webOS (eingebaut): einmal neu „Mit TV koppeln“, damit Lautstärke, Kanäle, Eingänge und Pfeiltasten erlaubt sind.",
+            "Bento overview (clock, continue watching, new, screen time)": "Bento-Übersicht (Uhr, Weiterschauen, Neu, Fernsehzeit)",
+            "Ambient gallery (scenes of new titles, glass card)": "Ambient-Galerie (Szenenbilder neuer Titel, Glaskarte)",
+            "Nothing started – time for something new.": "Nichts angefangen – Zeit für etwas Neues.",
+            "New this week · %d": "Neu diese Woche · %d",
+            "Kids' screen time today": "Fernsehzeit Kinder heute",
+            "of %d min": "von %d min",
+            "Sunday": "Sonntag",
+            "Monday": "Montag",
+            "Tuesday": "Dienstag",
+            "Wednesday": "Mittwoch",
+            "Thursday": "Donnerstag",
+            "Friday": "Freitag",
+            "Saturday": "Samstag"
         }
     }
 }

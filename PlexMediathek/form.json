@@ -565,6 +565,14 @@
                                 {
                                     "caption": "Quiet TV with clock",
                                     "value": 3
+                                },
+                                {
+                                    "caption": "Bento overview (clock, continue watching, new, screen time)",
+                                    "value": 4
+                                },
+                                {
+                                    "caption": "Ambient gallery (scenes of new titles, glass card)",
+                                    "value": 5
                                 }
                             ]
                         },

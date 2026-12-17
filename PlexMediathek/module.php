@@ -3738,7 +3738,7 @@ class PlexMediathek extends IPSModuleStrict
     private function IdleData(int $style): array
     {
         $buf = json_decode($this->GetBuffer('Idle'), true);
-        if (is_array($buf) && ($buf['style'] ?? -1) === $style && ($buf['t'] ?? 0) > time() - 1800 && ($buf['v'] ?? 0) === 3) {
+        if (is_array($buf) && ($buf['style'] ?? -1) === $style && ($buf['t'] ?? 0) > time() - 1800 && ($buf['v'] ?? 0) === 4) {
             return $buf;
         }
         $this->UseServer(0);
@@ -3753,8 +3753,9 @@ class PlexMediathek extends IPSModuleStrict
             }
         }
         $week = time() - 7 * 86400;
-        $d = ['v' => 3, 't' => time(), 'style' => $style, 'new' => count(array_filter($all, static fn($x) => ($x['a'] ?? 0) > $week)), 'posters' => [], 'tip' => null];
-        if ($style === 0) {
+        $d = ['v' => 4, 't' => time(), 'style' => $style, 'new' => count(array_filter($all, static fn($x) => ($x['a'] ?? 0) > $week)), 'posters' => [], 'tip' => null];
+        $d['total'] = count($all);
+        if ($style === 0 || $style === 4) {
             usort($all, static fn($a, $b) => ($b['a'] ?? 0) <=> ($a['a'] ?? 0));
             foreach ($all as $x) {
                 $img = $this->IdleImage((string)($x['th'] ?? ''), false);
@@ -3763,6 +3764,21 @@ class PlexMediathek extends IPSModuleStrict
                     $d['ptitles'][] = (string)($x['t'] ?? '') . (($x['y'] ?? 0) ? ' (' . $x['y'] . ')' : '');
                 }
                 if (count($d['posters']) >= 5) {
+                    break;
+                }
+            }
+        } elseif ($style === 5) {
+            usort($all, static fn($a, $b) => ($b['a'] ?? 0) <=> ($a['a'] ?? 0));
+            $d['slides'] = [];
+            foreach ($all as $x) {
+                if (($x['ar'] ?? '') === '' || !in_array($x['typ'] ?? '', ['movie', 'show'], true)) {
+                    continue;
+                }
+                $art = $this->IdleImage((string)$x['ar'], true);
+                if ($art !== '') {
+                    $d['slides'][] = ['t' => (string)$x['t'], 'y' => (int)($x['y'] ?? 0), 'd' => (int)($x['d'] ?? 0), 's' => mb_substr((string)($x['s'] ?? ''), 0, 240), 'ar' => $art];
+                }
+                if (count($d['slides']) >= 5) {
                     break;
                 }
             }
@@ -3787,6 +3803,60 @@ class PlexMediathek extends IPSModuleStrict
         return $d;
     }
 
+    /** Started titles (Plex on deck / Jellyfin resume) of libraries without PIN, cached 5 min. @return array<int,array> */
+    private function ContinueData(): array
+    {
+        $c = json_decode($this->GetBuffer('IdleCont'), true);
+        if (is_array($c) && ($c['t'] ?? 0) > time() - 300) {
+            return $c['l'];
+        }
+        $this->UseServer(0);
+        $open = [];
+        foreach ($this->Sections() as $sec) {
+            if (!$sec['lock']) {
+                $open[(string)$sec['k']] = true;
+            }
+        }
+        $l = [];
+        if ($this->JF()) {
+            foreach ($this->JfJson('/Users/' . $this->JfUser() . '/Items/Resume?Limit=8&Fields=ProductionYear,ParentId&EnableImageTypes=Primary,Backdrop') ['Items'] ?? [] as $it) {
+                $id = (string)($it['Id'] ?? '');
+                $ep = ($it['Type'] ?? '') === 'Episode';
+                $img = $ep ? (string)($it['SeriesId'] ?? $id) : $id;
+                $dur = (int)(($it['RunTimeTicks'] ?? 0) / 10000000);
+                $pos = (int)(($it['UserData']['PlaybackPositionTicks'] ?? 0) / 10000000);
+                if (!preg_match('/^[0-9a-f]{32}$/', $img) || $this->Locked($this->JfLibrary($id))) {
+                    continue;
+                }
+                $th = $ep ? (!empty($it['SeriesPrimaryImageTag']) ? 'jf/' . $img . '/Primary/' . $it['SeriesPrimaryImageTag'] : '') : (!empty($it['ImageTags']['Primary']) ? 'jf/' . $id . '/Primary/' . $it['ImageTags']['Primary'] : '');
+                $ar = !empty($it['BackdropImageTags'][0]) ? 'jf/' . $id . '/Backdrop/' . $it['BackdropImageTags'][0]
+                    : (!empty($it['ParentBackdropImageTags'][0]) ? 'jf/' . ($it['ParentBackdropItemId'] ?? '') . '/Backdrop/' . $it['ParentBackdropImageTags'][0] : '');
+                $l[] = ['t' => $ep ? (string)($it['SeriesName'] ?? '') : (string)($it['Name'] ?? ''),
+                    'sub' => $ep ? sprintf('S%02dE%02d · %s', (int)($it['ParentIndexNumber'] ?? 0), (int)($it['IndexNumber'] ?? 0), (string)($it['Name'] ?? '')) : (string)($it['ProductionYear'] ?? ''),
+                    'th' => $th !== '' ? $this->ImgUrl($th, false, 0) : '', 'ar' => $ar !== '' ? $this->ImgUrl($ar, true, 0) : '',
+                    'pct' => $dur > 0 ? min(100, (int)round($pos / $dur * 100)) : 0, 'rest' => $dur > 0 ? intdiv(max(0, $dur - $pos) + 59, 60) : 0];
+            }
+        } else {
+            foreach ($this->PlexJson('/library/onDeck?X-Plex-Container-Start=0&X-Plex-Container-Size=8')['Metadata'] ?? [] as $m) {
+                if (!isset($open[(string)($m['librarySectionID'] ?? '')])) {
+                    continue;
+                }
+                $ep = ($m['type'] ?? '') === 'episode';
+                $th = (string)($ep ? ($m['grandparentThumb'] ?? $m['thumb'] ?? '') : ($m['thumb'] ?? ''));
+                $ar = (string)($m['art'] ?? $m['grandparentArt'] ?? '');
+                $dur = (int)(($m['duration'] ?? 0) / 1000);
+                $pos = (int)(($m['viewOffset'] ?? 0) / 1000);
+                $l[] = ['t' => $ep ? (string)($m['grandparentTitle'] ?? '') : (string)($m['title'] ?? ''),
+                    'sub' => $ep ? sprintf('S%02dE%02d · %s', (int)($m['parentIndex'] ?? 0), (int)($m['index'] ?? 0), (string)($m['title'] ?? '')) : (string)($m['year'] ?? ''),
+                    'th' => $th !== '' && $this->Cover($th, false) !== '' ? $this->ImgUrl($th, false, 0) : '',
+                    'ar' => $ar !== '' && $this->Cover($ar, true) !== '' ? $this->ImgUrl($ar, true, 0) : '',
+                    'pct' => $dur > 0 ? min(100, (int)round($pos / $dur * 100)) : 0, 'rest' => $dur > 0 ? intdiv(max(0, $dur - $pos) + 59, 60) : 0];
+            }
+        }
+        $this->SetBuffer('IdleCont', (string)json_encode(['t' => time(), 'l' => $l]));
+        return $l;
+    }
+
     /** Poster / background of a library entry as hook URL (Plex path or jf/<id>/…), '' if the image cannot be loaded. */
     private function IdleImage(string $path, bool $background): string
     {
@@ -3804,7 +3874,7 @@ class PlexMediathek extends IPSModuleStrict
     private function IdleHtml(string $z, string $stateText): string
     {
         $esc = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $style = max(0, min(3, $this->ReadPropertyInteger('IdleStyle')));
+        $style = max(0, min(5, $this->ReadPropertyInteger('IdleStyle')));
         $d = $z === 'err' ? (json_decode($this->GetBuffer('Idle'), true) ?: ['new' => 0, 'posters' => [], 'tip' => null]) : $this->IdleData($style);
         $jf = $this->ReadPropertyInteger('ServerType') === 1;
         $logo = $jf
@@ -3833,6 +3903,88 @@ class PlexMediathek extends IPSModuleStrict
             . '@keyframes pmtkb{from{transform:scale(1) translate(0,0)}to{transform:scale(1.12) translate(-3%,-2%)}}@keyframes pmtbl{50%{opacity:.25}}</style>';
         $text = '<div style="display:flex;flex-direction:column;gap:clamp(8px,1.2vw,18px);min-width:0">' . $logo . '<div class="pmt-h">' . $esc($head) . '</div><div class="pmt-u">' . $esc($sub) . '</div><div class="pmt-cs">' . $chips . '</div></div>';
         $pad = 'padding:clamp(14px,1.6vw,26px)';
+        // 2.4: E bento overview / F ambient gallery
+        if ($style === 4 && $z === 'idle') {
+            $wd = array_map(fn($x) => $this->Translate($x), ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+            $card = 'border-radius:18px;background:#161e27;border:1px solid #ffffff0d;padding:clamp(12px,3cqh,22px);position:relative;overflow:hidden;display:flex;flex-direction:column;min-width:0;min-height:0';
+            $lab = 'color:#e5a00d;font-weight:700;letter-spacing:.12em;font-size:clamp(10px,1.9cqh,13px);text-transform:uppercase';
+            $cont = $this->ContinueData();
+            $hi = '<div style="' . $card . ';grid-row:span 2;background:radial-gradient(circle at 20% 10%,#e5a00d33,transparent 55%),#161e27">' . $logo
+                . '<div style="margin-top:auto;font-size:clamp(40px,17cqh,120px);font-weight:200;letter-spacing:-.02em;line-height:1">' . date('H:i') . '</div>'
+                . '<div style="color:#9fb0bf;font-size:clamp(12px,2.4cqh,16px);margin-top:4px">' . $esc($wd[(int)date('w')] . ', ' . date('d.m.Y')) . '</div>'
+                . '<div style="font-size:clamp(16px,4.6cqh,32px);font-weight:600;margin:clamp(8px,2cqh,16px) 0 4px">' . $esc($greet) . '</div>'
+                . '<div style="color:#9fb0bf;font-size:clamp(12px,2.5cqh,17px)">' . $esc($sub) . '</div><div class="pmt-cs" style="margin-top:clamp(8px,2.4cqh,16px)">' . $chips . '</div></div>';
+            if ($cont !== []) {
+                $c = $cont[0];
+                $cw = '<div style="' . $card . ';grid-column:span 2;flex-direction:row;gap:clamp(10px,2.6cqh,18px);align-items:center;'
+                    . ($c['ar'] !== '' ? 'background:linear-gradient(90deg,#161e27 25%,#161e27b0),url(\'' . $c['ar'] . '\') center/cover' : '') . '">'
+                    . ($c['th'] !== '' ? '<img src="' . $c['th'] . '" style="height:100%;max-height:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;box-shadow:0 10px 26px #000a;flex:none">' : '')
+                    . '<div style="min-width:0"><div style="' . $lab . '">' . $esc($this->Translate('Continue watching')) . '</div>'
+                    . '<div style="font-size:clamp(16px,5.4cqh,34px);font-weight:700;margin:6px 0;line-height:1.1;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">' . $esc($c['t']) . '</div>'
+                    . '<div style="color:#c2ced9;font-size:clamp(12px,2.5cqh,16px)">' . $esc(implode(' · ', array_filter([$c['sub'], $c['rest'] > 0 ? sprintf($this->Translate('%s left'), $this->MinutesText($c['rest'])) : '']))) . '</div>'
+                    . '<div style="height:6px;border-radius:3px;background:#ffffff1f;margin-top:clamp(8px,2.4cqh,14px);max-width:340px;overflow:hidden"><div style="height:100%;width:' . $c['pct'] . '%;background:#e5a00d"></div></div></div></div>';
+            } else {
+                $cw = '<div style="' . $card . ';grid-column:span 2;justify-content:center"><div style="' . $lab . '">' . $esc($this->Translate('Continue watching')) . '</div>'
+                    . '<div style="color:#9fb0bf;font-size:clamp(13px,2.8cqh,18px);margin-top:8px">' . $esc($this->Translate('Nothing started – time for something new.')) . '</div></div>';
+            }
+            $new = '<div style="' . $card . '"><div style="' . $lab . '">' . $esc(sprintf($this->Translate('New this week · %d'), (int)($d['new'] ?? 0))) . '</div>'
+                . '<div style="display:flex;gap:8px;margin-top:auto;height:66%;min-height:0">';
+            foreach (array_slice($d['posters'] ?? [], 0, 3) as $img) {
+                $new .= '<img src="' . $img . '" style="height:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;box-shadow:0 8px 20px #0009;flex:none">';
+            }
+            $new .= '</div></div>';
+            $kidsVar = @$this->GetIDForIdent('KidsToday');
+            if ($kidsVar !== false && trim($this->ReadPropertyString('KidsUsers')) !== '') {
+                $min = (int)GetValueInteger($kidsVar);
+                $limit = $this->ReadPropertyInteger('KidsLimit');
+                $pct = $limit > 0 ? min(100, (int)round($min / $limit * 100)) : 0;
+                $col = $limit > 0 && $min >= $limit ? '#ff6b6b' : ($limit > 0 && $min >= $limit * .75 ? '#ffd08b' : '#80e3ba');
+                $last = '<div style="' . $card . '"><div style="' . $lab . '">' . $esc($this->Translate("Kids' screen time today")) . '</div>'
+                    . '<div style="margin-top:auto;font-size:clamp(28px,10cqh,60px);font-weight:700;color:' . $col . '">' . $min
+                    . ' <span style="font-size:.4em;color:#9fb0bf;font-weight:400">' . $esc($limit > 0 ? sprintf($this->Translate('of %d min'), $limit) : 'min') . '</span></div>'
+                    . ($limit > 0 ? '<div style="position:absolute;right:clamp(10px,3cqh,20px);bottom:clamp(10px,3cqh,20px);width:clamp(46px,16cqh,96px);aspect-ratio:1;border-radius:50%;background:conic-gradient(' . $col . ' 0 ' . $pct . '%,#ffffff1a 0)"><div style="position:absolute;inset:18%;border-radius:50%;background:#161e27"></div></div>' : '')
+                    . '</div>';
+            } else {
+                $last = '<div style="' . $card . '"><div style="' . $lab . '">' . $esc($this->Translate('Library')) . '</div>'
+                    . '<div style="margin-top:auto;font-size:clamp(28px,10cqh,60px);font-weight:700">' . (int)($d['total'] ?? 0)
+                    . ' <span style="font-size:.4em;color:#9fb0bf;font-weight:400">' . $esc($this->Translate('titles')) . '</span></div></div>';
+            }
+            return $css . '<div class="pmt" style="background:#0e1319;container-type:size"><div style="position:absolute;inset:0;padding:clamp(10px,2.4cqh,18px);display:grid;grid-template-columns:1.25fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:clamp(8px,2cqh,14px)">'
+                . $hi . $cw . $new . $last . '</div></div>';
+        }
+        if ($style === 5 && $z === 'idle' && ($d['slides'] ?? []) !== []) {
+            $wd = array_map(fn($x) => $this->Translate($x), ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']);
+            $sl = $d['slides'];
+            $n = count($sl);
+            $per = 9;                                   // seconds per picture
+            $total = $n * $per;
+            $in = round(100 / $n * 0.12, 2);
+            $hold = round(100 / $n, 2);
+            $kf = $n > 1 ? '@keyframes pmtamb' . $n . '{0%{opacity:0}' . $in . '%{opacity:1}' . $hold . '%{opacity:1}' . round($hold + $in, 2) . '%{opacity:0}100%{opacity:0}}' : '';
+            $layers = '';
+            foreach ($sl as $i => $x) {
+                $anim = $n > 1 ? 'opacity:0;animation:pmtamb' . $n . ' ' . $total . 's linear ' . ($i * $per) . 's infinite' : 'opacity:1';
+                $dots = '';
+                for ($k = 0; $k < $n; $k++) {
+                    $dots .= '<i style="width:22px;height:4px;border-radius:2px;display:inline-block;background:' . ($k === $i ? '#f2b42a' : '#ffffff40') . '"></i>';
+                }
+                $meta = implode(' · ', array_filter([(string)($x['y'] ?: ''), $x['d'] ? $this->MinutesText((int)$x['d']) : '']));
+                $layers .= '<div style="position:absolute;inset:0;' . $anim . '">'
+                    . '<div style="position:absolute;inset:-4%;background:url(\'' . $x['ar'] . '\') center/cover;animation:pmtkb 26s ease-in-out infinite alternate"></div>'
+                    . '<div style="position:absolute;inset:0;background:linear-gradient(0deg,#0b0f13f0 0%,#0b0f1300 55%),linear-gradient(90deg,#0b0f13cc,#0b0f1300 60%)"></div>'
+                    . '<div style="position:absolute;left:clamp(16px,4cqh,32px);bottom:clamp(16px,5cqh,34px);max-width:min(560px,62%);padding:clamp(14px,3.4cqh,24px);border-radius:20px;background:#ffffff14;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid #ffffff26">'
+                    . '<div style="color:#f2b42a;font-weight:700;letter-spacing:.12em;font-size:clamp(10px,1.9cqh,13px)">' . $esc(mb_strtoupper($this->Translate('New in the library'))) . ' · ' . ($i + 1) . ' / ' . $n . '</div>'
+                    . '<div style="margin:6px 0;font-size:clamp(20px,7cqh,46px);font-weight:700;line-height:1.05">' . $esc($x['t']) . '</div>'
+                    . ($meta !== '' ? '<div style="color:#c7d2db;font-size:clamp(12px,2.4cqh,15px);margin-bottom:6px">' . $esc($meta) . '</div>' : '')
+                    . ($x['s'] !== '' ? '<div style="color:#d6dfe7;font-size:clamp(12px,2.5cqh,16px);line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' . $esc($x['s']) . '</div>' : '')
+                    . ($n > 1 ? '<div style="display:flex;gap:6px;margin-top:12px">' . $dots . '</div>' : '') . '</div></div>';
+            }
+            return $css . '<style>' . $kf . '</style><div class="pmt" style="background:#0b0f13;container-type:size">' . $layers
+                . '<div style="position:absolute;top:clamp(14px,4cqh,28px);left:clamp(16px,4cqh,32px);right:clamp(16px,4cqh,32px);display:flex;justify-content:space-between;align-items:flex-start">' . $logo
+                . '<div style="text-align:right;text-shadow:0 2px 12px #000a"><div style="font-size:clamp(32px,13cqh,90px);font-weight:200;line-height:1">' . date('H:i') . '</div>'
+                . '<div style="color:#dbe4ec;font-size:clamp(12px,2.6cqh,17px)">' . $esc($wd[(int)date('w')] . ', ' . date('d.m.')) . '</div></div></div>'
+                . '<div style="position:absolute;right:clamp(16px,4cqh,32px);bottom:clamp(16px,5cqh,34px);display:flex;flex-direction:column;gap:8px;align-items:flex-end">' . $chips . '</div></div>';
+        }
 
         if ($style === 1 && $z === 'idle' && is_array($d['tip'] ?? null)) {
             $t = $d['tip'];

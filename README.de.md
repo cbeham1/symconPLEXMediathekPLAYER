@@ -117,7 +117,8 @@ Alles unter **Anzeige** in der Instanz:
 | Farbschema | Plex-Gold · Akzentfarbe der Visualisierung (falls lesbar, sonst Gold) · Jellyfin · Hell |
 
 **Kachel „Jetzt läuft“ – Ruhebild, wenn nichts läuft:** Neu in der Mediathek (Fächer der 5 neuesten Poster) ·
-Filmtipp (Szenenbild eines noch nicht gesehenen Titels, wechselt alle 30 min) · Kino-Vorhang · Ruhiger Fernseher mit Uhr.
+Filmtipp (Szenenbild eines noch nicht gesehenen Titels, wechselt alle 30 min) · Kino-Vorhang · Ruhiger Fernseher mit Uhr ·
+**Bento-Übersicht** (Uhr, Weiterschauen, Neu diese Woche, Fernsehzeit Kinder) · **Ambient-Galerie** (überblendende Szenenbilder neuer Titel mit Glaskarte und Uhr).
 Eigene Ansichten für „Server nicht erreichbar“ und „Titel aus geschützter Bibliothek“. Es werden nur Bibliotheken ohne PIN verwendet.
 
 ## Verlauf und Fernsehzeit Kinder (ab 2.0)

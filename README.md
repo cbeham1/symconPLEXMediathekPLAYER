@@ -106,7 +106,8 @@ Everything under **Display** in the instance:
 | Colour scheme | Plex gold · accent colour of the visualisation (if readable, otherwise gold) · Jellyfin · Light |
 
 **Tile “Now playing” – picture when nothing plays:** New in the library (fan of the 5 newest posters) · movie tip (scene of a
-title not yet watched, changes every 30 min) · cinema curtain · quiet TV with clock. Own views for “server not reachable” and
+title not yet watched, changes every 30 min) · cinema curtain · quiet TV with clock ·
+**bento overview** (clock, continue watching, new this week, kids' screen time) · **ambient gallery** (cross-fading scenes of new titles with glass card and clock). Own views for “server not reachable” and
 “title from a protected library”. Only libraries without PIN are used.
 
 ## History and kids' screen time (from 2.0)
