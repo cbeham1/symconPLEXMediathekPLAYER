@@ -176,6 +176,18 @@ manufacturers' interfaces but have not been tested on a device yet – feedback 
 After waking the TV the library waits until the Plex player appears (adjustable wait time) and repeats the wake packet.
 Optionally a power variable tells whether the TV is already on.
 
+### Fire TV / Android TV (from 2.1)
+
+Switch on with **“Fire TV / Android TV built in (ADB)”**: wakes the device, starts the Plex or Jellyfin app
+(`com.plexapp.android` / `org.jellyfin.androidtv`, changeable as app ID) and detects the running app for the history.
+ADB is implemented in PHP inside the module – no additional program needed.
+
+1. Fire TV: Settings › My Fire TV › Developer options › **ADB debugging** on (if missing: Settings › My Fire TV › About,
+   click the device name 7 times).
+2. Enter the IP address of the Fire TV, apply, switch the Fire TV on, **“Pair with TV”** and allow “USB debugging” on the TV
+   (tick “Always allow from this computer”).
+3. HDMI-CEC switches the TV on together with the Fire TV. Enable “Advertise as player” in the Plex app (see above).
+
 ## Announcements and messages
 
 - **Infodurchsagen** (announcement modules): the instance offers `PLEXMT_GetAnnouncement` and is found automatically.

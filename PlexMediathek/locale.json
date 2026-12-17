@@ -364,7 +364,13 @@
             "Video": "Video",
             "movies/series %s": "Filme/Serien %s",
             "Nothing recorded yet.": "Noch keine Wiedergabe aufgezeichnet.",
-            "Tap a card for audio/video details": "Karte antippen = Ton/Video-Details"
+            "Tap a card for audio/video details": "Karte antippen = Ton/Video-Details",
+            "Fire TV / Android TV built in (ADB: wake + start Plex/Jellyfin app)": "Fire TV / Android TV eingebaut (ADB: wecken + Plex-/Jellyfin-App starten)",
+            "Fire TV / Android TV: Settings › My Fire TV › Developer options › „ADB debugging“ on (if the developer options are missing: Settings › My Fire TV › About, click the device name 7 times). Pair once with the device switched on and allow the request on the TV („Allow USB debugging“, tick „Always allow from this computer“). HDMI-CEC switches the TV on with the Fire TV.": "Fire TV / Android TV: Einstellungen › Mein Fire TV › Entwickleroptionen › „ADB-Debugging“ einschalten (fehlen die Entwickleroptionen: Einstellungen › Mein Fire TV › Info, 7× auf den Gerätenamen klicken). Einmal bei eingeschaltetem Gerät koppeln und die Anfrage am TV erlauben („USB-Debugging zulassen“, „Von diesem Computer immer zulassen“ ankreuzen). HDMI-CEC schaltet den Fernseher mit dem Fire TV ein.",
+            "Device not reachable – ADB debugging on and the IP address right?": "Gerät nicht erreichbar – ADB-Debugging eingeschaltet und IP-Adresse richtig?",
+            "Device reachable but not paired – please „Pair with TV“ and allow it on the TV.": "Gerät erreichbar, aber nicht gekoppelt – bitte „Mit TV koppeln“ und am TV erlauben.",
+            "standby": "Standby",
+            "App in the foreground: %s": "App im Vordergrund: %s"
         }
     }
 }

@@ -85,7 +85,8 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterPropertyInteger('KidsScript', 0);
         $this->RegisterAttributeString('HistoryData', '[]');
         $this->RegisterAttributeString('KidsDays', '{}');
-        $this->RegisterAttributeString('KidsNotified', '');             // "Now playing" when idle: 0 new titles, 1 movie tip, 2 cinema curtain, 3 quiet TV
+        $this->RegisterAttributeString('KidsNotified', '');
+        $this->RegisterAttributeString('AdbKey', '');             // "Now playing" when idle: 0 new titles, 1 movie tip, 2 cinema curtain, 3 quiet TV
         $this->RegisterPropertyInteger('ListTimeout', 20);          // s, loading a whole library (large libraries are slow)
         $this->RegisterPropertyInteger('CoverHour', 4);
         $this->RegisterPropertyBoolean('HTMLBox', false);
@@ -380,9 +381,9 @@ class PlexMediathek extends IPSModuleStrict
         $builtin = $mode >= 5;
         return [
             'WebOSInstance' => $mode === 1,
-            'PlexAppID'     => in_array($mode, [1, 5, 6], true),
+            'PlexAppID'     => in_array($mode, [1, 5, 6, 9], true),
             'PowerScript'   => $mode === 3,
-            'AppScript'     => !in_array($mode, [1, 5, 6, 7, 8], true),
+            'AppScript'     => !in_array($mode, [1, 5, 6, 7, 8, 9], true),
             'WOLMac'        => $mode >= 4,
             'WOLBroadcast'  => $mode >= 4,
             'WOLHint'       => $mode === 4,
@@ -406,6 +407,8 @@ class PlexMediathek extends IPSModuleStrict
                 return $this->Translate('Sony Bravia: Settings › Network › Home network › IP control: authentication „Normal and Pre-Shared Key“, enter a key and also here; switch on „Remote start“. No pairing needed.');
             case 8:
                 return $this->Translate('Roku TV: Settings › System › Advanced system settings › „Control by mobile apps“ = Enabled; Settings › System › Power › „Fast TV start“ on. No pairing needed.');
+            case 9:
+                return $this->Translate('Fire TV / Android TV: Settings › My Fire TV › Developer options › „ADB debugging“ on (if the developer options are missing: Settings › My Fire TV › About, click the device name 7 times). Pair once with the device switched on and allow the request on the TV („Allow USB debugging“, tick „Always allow from this computer“). HDMI-CEC switches the TV on with the Fire TV.');
         }
         return '';
     }
@@ -445,6 +448,15 @@ class PlexMediathek extends IPSModuleStrict
                 $s = $this->SamsungConnect(60);
                 if ($s === null) {
                     return $this->Translate('Pairing failed or declined on the TV.') . ' ' . $this->Translate('Is the TV switched on and is the IP address right?');
+                }
+                fclose($s);
+                $ok = true;
+                break;
+            case 9:
+                $s = $this->AdbConnect(60);
+                if ($s === null) {
+                    return $this->adbError === 'auth' ? $this->Translate('Pairing failed or declined on the TV.')
+                        : $this->Translate('Device not reachable – ADB debugging on and the IP address right?');
                 }
                 fclose($s);
                 $ok = true;
@@ -495,6 +507,17 @@ class PlexMediathek extends IPSModuleStrict
                 preg_match('#<user-device-name>([^<]*)#', $b, $nm);
                 $plex = $this->RokuPlexId();
                 return sprintf($this->TS('TV connected: %s, power: %s, Plex app: %s'), $nm[1] ?? 'Roku', $pm[1] ?? '?', $plex !== '' ? $plex : $this->Translate('not found'));
+            case 9:
+                $awake = $this->AdbAwake();
+                if ($awake === null) {
+                    return $this->adbError === 'auth' ? $this->Translate('Device reachable but not paired – please „Pair with TV“ and allow it on the TV.')
+                        : $this->Translate('Device not reachable – ADB debugging on and the IP address right?');
+                }
+                $model = trim((string)$this->AdbShell('getprop ro.product.model'));
+                $pkg = $this->AdbPackage();
+                $inst = trim((string)$this->AdbShell('pm list packages ' . escapeshellarg($pkg)));
+                return sprintf($this->TS('TV connected: %s, power: %s, Plex app: %s'), $model !== '' ? $model : 'Android', $awake ? $this->Translate('on') : $this->Translate('standby'),
+                    str_contains($inst, $pkg) ? $pkg : $this->Translate('not found')) . "\n" . sprintf($this->Translate('App in the foreground: %s'), $this->AdbForegroundApp() ?: '–');
         }
         return $this->Translate('Only for the built-in TV control.');
     }
@@ -1687,6 +1710,8 @@ class PlexMediathek extends IPSModuleStrict
                 return $this->SonyLaunchPlex();
             case 8:
                 return $this->RokuLaunchPlex();
+            case 9:
+                return $this->AdbLaunchPlex();
         }
         return false;
     }
@@ -1703,6 +1728,9 @@ class PlexMediathek extends IPSModuleStrict
                 break;
             case 8:
                 $this->Http('POST', 'http://' . $this->TVHost() . ':8060/keypress/PowerOn');
+                break;
+            case 9:
+                $this->AdbShell('input keyevent KEYCODE_WAKEUP');
                 break;
         }
     }
@@ -1882,6 +1910,208 @@ class PlexMediathek extends IPSModuleStrict
         [$c] = $this->Http('POST', $base . 'launch/' . rawurlencode($id));
         $this->SendDebug('Roku', "launch Plex ($id): HTTP $c", 0);
         return $c >= 200 && $c < 300;
+    }
+
+    // ------------------------------------------------------------------ Built-in Fire TV / Android TV control (ADB over the network, pure PHP)
+
+    private const ADB_CNXN = 0x4e584e43;
+    private const ADB_AUTH = 0x48545541;
+    private const ADB_OPEN = 0x4e45504f;
+    private const ADB_OKAY = 0x59414b4f;
+    private const ADB_CLSE = 0x45534c43;
+    private const ADB_WRTE = 0x45545257;
+
+    /** Last ADB problem: '' ok, 'unreachable', 'auth' (not allowed on the device) */
+    private string $adbError = '';
+
+    /** RSA key of this instance for ADB (generated once with gmp, stored as attribute). @return array{n:\GMP,d:\GMP} */
+    private function AdbKey(): array
+    {
+        $k = json_decode($this->ReadAttributeString('AdbKey'), true);
+        if (is_array($k) && ($k['n'] ?? '') !== '' && ($k['d'] ?? '') !== '') {
+            return ['n' => gmp_init($k['n'], 16), 'd' => gmp_init($k['d'], 16)];
+        }
+        $e = gmp_init(65537);
+        do {
+            $prime = static function (): \GMP {
+                $r = gmp_import(random_bytes(128));
+                $r = gmp_or($r, gmp_pow(2, 1023));   // 1024 bit
+                return gmp_nextprime($r);
+            };
+            $p = $prime();
+            $q = $prime();
+            $n = gmp_mul($p, $q);
+            $phi = gmp_mul(gmp_sub($p, 1), gmp_sub($q, 1));
+            $d = gmp_invert($e, $phi);
+        } while ($d === false || strlen(gmp_strval($n, 2)) !== 2048);
+        $this->WriteAttributeString('AdbKey', (string)json_encode(['n' => gmp_strval($n, 16), 'd' => gmp_strval($d, 16)]));
+        return ['n' => $n, 'd' => $d];
+    }
+
+    /** Public key in the format of Android (mincrypt RSAPublicKey, base64) for the „Allow USB debugging“ dialog. */
+    private function AdbPublicKey(): string
+    {
+        $n = $this->AdbKey()['n'];
+        $two32 = gmp_pow(2, 32);
+        $inv = gmp_invert(gmp_mod($n, $two32), $two32);
+        $n0inv = gmp_intval(gmp_mod(gmp_sub($two32, $inv), $two32));
+        $rr = gmp_powm(2, 4096, $n);
+        $le = static fn(\GMP $x) => str_pad(gmp_export($x, 1, GMP_LSW_FIRST | GMP_LITTLE_ENDIAN), 256, "\0");
+        $bin = pack('V', 64) . pack('V', $n0inv) . $le($n) . $le($rr) . pack('V', 65537);
+        return base64_encode($bin) . ' symcon@plexmediathek' . "\0";
+    }
+
+    /** Signs the 20-byte ADB token (PKCS#1 v1.5 with SHA-1 DigestInfo, as adb does). */
+    private function AdbSign(string $token): string
+    {
+        $k = $this->AdbKey();
+        $t = hex2bin('3021300906052b0e03021a05000414') . $token;
+        $em = "\x00\x01" . str_repeat("\xff", 256 - 3 - strlen($t)) . "\x00" . $t;
+        $s = gmp_powm(gmp_import($em), $k['d'], $k['n']);
+        return str_pad(gmp_export($s), 256, "\0", STR_PAD_LEFT);
+    }
+
+    /** @param resource $s */
+    private function AdbSend($s, int $cmd, int $a0, int $a1, string $data = ''): void
+    {
+        $sum = 0;
+        foreach (unpack('C*', $data) ?: [] as $b) {
+            $sum += $b;
+        }
+        @fwrite($s, pack('V6', $cmd, $a0, $a1, strlen($data), $sum & 0xffffffff, $cmd ^ 0xffffffff) . $data);
+    }
+
+    /** @param resource $s @return array{0:int,1:int,2:int,3:string}|null */
+    private function AdbRead($s): ?array
+    {
+        $h = '';
+        while (strlen($h) < 24) {
+            $c = @fread($s, 24 - strlen($h));
+            if ($c === false || $c === '') {
+                return null;
+            }
+            $h .= $c;
+        }
+        $m = unpack('Vcmd/Va0/Va1/Vlen', $h);
+        $data = '';
+        while (strlen($data) < $m['len']) {
+            $c = @fread($s, $m['len'] - strlen($data));
+            if ($c === false || $c === '') {
+                return null;
+            }
+            $data .= $c;
+        }
+        return [$m['cmd'], $m['a0'], $m['a1'], $data];
+    }
+
+    /**
+     * Connects to adbd on the device (port 5555). $allow > 0: offers the public key and waits so long for
+     * „Allow USB debugging“ on the TV. @return resource|null
+     */
+    private function AdbConnect(int $allow = 0)
+    {
+        $this->adbError = 'unreachable';
+        $host = $this->TVHost();
+        if ($host === '') {
+            return null;
+        }
+        $s = @stream_socket_client('tcp://' . (str_contains($host, ':') ? $host : $host . ':5555'), $errno, $errstr, 3);
+        if ($s === false) {
+            return null;
+        }
+        stream_set_timeout($s, 5);
+        $this->AdbSend($s, self::ADB_CNXN, 0x01000000, 4096, "host::\0");
+        $signed = false;
+        $offered = false;
+        while (($m = $this->AdbRead($s)) !== null) {
+            if ($m[0] === self::ADB_CNXN) {
+                $this->adbError = '';
+                stream_set_timeout($s, 8);
+                return $s;
+            }
+            if ($m[0] !== self::ADB_AUTH || $m[1] !== 1) {
+                continue;
+            }
+            $this->adbError = 'auth';
+            if (!$signed) {
+                $this->AdbSend($s, self::ADB_AUTH, 2, 0, $this->AdbSign($m[3]));
+                $signed = true;
+            } elseif (!$offered && $allow > 0) {
+                $this->AdbSend($s, self::ADB_AUTH, 3, 0, $this->AdbPublicKey());
+                $offered = true;
+                stream_set_timeout($s, $allow);
+            } else {
+                break;
+            }
+        }
+        fclose($s);
+        return null;
+    }
+
+    /** Runs a shell command on the device; output or null (not reachable / not allowed). */
+    private function AdbShell(string $cmd): ?string
+    {
+        $s = $this->AdbConnect();
+        if ($s === null) {
+            return null;
+        }
+        $this->AdbSend($s, self::ADB_OPEN, 1, 0, 'shell:' . $cmd . "\0");
+        $out = '';
+        $remote = 0;
+        while (($m = $this->AdbRead($s)) !== null) {
+            if ($m[0] === self::ADB_OKAY) {
+                $remote = $m[1];
+            } elseif ($m[0] === self::ADB_WRTE) {
+                $remote = $m[1];
+                $out .= $m[3];
+                $this->AdbSend($s, self::ADB_OKAY, 1, $remote);
+            } elseif ($m[0] === self::ADB_CLSE) {
+                $this->AdbSend($s, self::ADB_CLSE, 1, $remote);
+                break;
+            }
+        }
+        fclose($s);
+        $this->SendDebug('ADB', $cmd . ' -> ' . trim(substr($out, 0, 300)), 0);
+        return $out;
+    }
+
+    /** Package of the Plex / Jellyfin app on Fire TV / Android TV (property overrides). */
+    private function AdbPackage(): string
+    {
+        $id = trim($this->P('PlexAppID'));
+        if ($id !== '' && $id !== 'cdp-30') {
+            return $id;
+        }
+        return $this->JF() ? 'org.jellyfin.androidtv' : 'com.plexapp.android';
+    }
+
+    /** true = awake, false = standby, null = not reachable */
+    private function AdbAwake(): ?bool
+    {
+        $o = $this->AdbShell('dumpsys power | grep -m 1 -E "mWakefulness=|Display Power: state="');
+        if ($o === null) {
+            return null;
+        }
+        return stripos($o, 'Awake') !== false || stripos($o, 'state=ON') !== false;
+    }
+
+    private function AdbLaunchPlex(): bool
+    {
+        if ($this->AdbAwake() !== true) {
+            return false;
+        }
+        $o = $this->AdbShell('monkey -p ' . escapeshellarg($this->AdbPackage()) . ' -c android.intent.category.LAUNCHER 1');
+        if ($o !== null && stripos($o, 'No activities found') !== false) {
+            $o = $this->AdbShell('monkey -p ' . escapeshellarg($this->AdbPackage()) . ' -c android.intent.category.LEANBACK_LAUNCHER 1');
+        }
+        return $o !== null && stripos($o, 'injected') !== false;
+    }
+
+    /** Package of the app in the foreground ('' if unknown). */
+    private function AdbForegroundApp(): string
+    {
+        $o = $this->AdbShell('dumpsys window | grep -m 1 -E "mCurrentFocus|mFocusedApp"');
+        return ($o !== null && preg_match('#\s([a-zA-Z][\w.]+)/#', $o, $m)) ? $m[1] : '';
     }
 
     // ------------------------------------------------------------------ Built-in LG webOS control (SSAP over WebSocket)
@@ -2780,7 +3010,7 @@ class PlexMediathek extends IPSModuleStrict
     private function TVApp(): string
     {
         $mode = $this->ReadPropertyInteger('PowerMode');
-        if (!in_array($mode, [1, 5], true) || $this->PowerState() === false) {
+        if (!in_array($mode, [1, 5, 9], true) || $this->PowerState() === false) {
             return '';
         }
         $c = json_decode($this->GetBuffer('TVApp'), true);
@@ -2788,7 +3018,9 @@ class PlexMediathek extends IPSModuleStrict
             return (string)($c['a'] ?? '');
         }
         $id = '';
-        if ($mode === 5) {
+        if ($mode === 9) {
+            $id = $this->AdbAwake() === true ? $this->AdbForegroundApp() : '';
+        } elseif ($mode === 5) {
             $s = $this->LGConnect(2);
             if ($s !== null) {
                 if ($this->LGRegister($s, 0)) {
@@ -2807,7 +3039,8 @@ class PlexMediathek extends IPSModuleStrict
                 }
             }
         }
-        $names = ['netflix' => 'Netflix', 'amazon' => 'Prime Video', 'youtube.leanback' => 'YouTube', 'com.webos.app.livetv' => 'Live TV',
+        $names = ['com.amazon.tv.launcher' => '', 'com.google.android.tvlauncher' => '', 'com.google.android.apps.tv.launcherx' => '', 'com.amazon.firebat' => 'Prime Video',
+            'com.amazon.avod' => 'Prime Video', 'com.plexapp' => 'Plex', 'org.jellyfin.androidtv' => 'Jellyfin', 'netflix' => 'Netflix', 'amazon' => 'Prime Video', 'youtube.leanback' => 'YouTube', 'com.webos.app.livetv' => 'Live TV',
             'com.disney' => 'Disney+', 'org.jellyfin.webos' => 'Jellyfin', 'cdp-30' => 'Plex', 'plex' => 'Plex', 'com.webos.app.hdmi' => 'HDMI',
             'com.webos.app.browser' => 'Browser', 'spotify' => 'Spotify', 'dazn' => 'DAZN', 'appletv' => 'Apple TV', 'joyn' => 'Joyn', 'zdf' => 'ZDF', 'ard' => 'ARD'];
         $name = '';
@@ -2818,6 +3051,9 @@ class PlexMediathek extends IPSModuleStrict
                     $name = $n;
                     break;
                 }
+            }
+            if ($name === '' ) {
+                $id = '';   // home screen / launcher
             }
             // Plex / Jellyfin app without a session (menu) is not recorded
             if (in_array($name, ['Plex', 'Jellyfin'], true)) {

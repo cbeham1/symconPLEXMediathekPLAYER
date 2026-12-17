@@ -190,6 +190,18 @@ Hersteller-Schnittstellen umgesetzt, aber noch ohne eigenes Testgerät – Rück
 Die Mediathek wartet nach dem Wecken, bis der Plex-Player erscheint (Wartezeit einstellbar), und schickt das
 Weck-Paket mehrmals. Optional zeigt eine Power-Variable an, ob der TV schon an ist.
 
+### Fire TV / Android TV (ab 2.1)
+
+Einschalten über **„Fire TV / Android TV eingebaut (ADB)“**: weckt das Gerät, startet die Plex- bzw. Jellyfin-App
+(`com.plexapp.android` / `org.jellyfin.androidtv`, unter „App-ID“ änderbar) und erkennt für den Verlauf die laufende App.
+ADB ist im Modul in PHP umgesetzt – kein zusätzliches Programm nötig.
+
+1. Fire TV: Einstellungen › Mein Fire TV › Entwickleroptionen › **ADB-Debugging** ein (fehlen die Entwickleroptionen:
+   Einstellungen › Mein Fire TV › Info, 7× auf den Gerätenamen klicken).
+2. IP-Adresse des Fire TV eintragen, übernehmen, Fire TV einschalten, **„Mit TV koppeln“** und am Fernseher
+   „USB-Debugging zulassen“ bestätigen („Von diesem Computer immer zulassen“ ankreuzen).
+3. Den Fernseher schaltet HDMI-CEC mit dem Fire TV ein. In der Plex-App „Advertise as player“ einschalten (siehe oben).
+
 ## Infodurchsagen und Meldungszentrale
 
 - **Infodurchsagen:** Die Instanz hat die Durchsage-Schnittstelle `PLEXMT_GetAnnouncement` und wird unter

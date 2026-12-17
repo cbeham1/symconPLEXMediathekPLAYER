@@ -186,6 +186,10 @@
                         {
                             "caption": "Roku TV built in (switch on + start Plex/Jellyfin app)",
                             "value": 8
+                        },
+                        {
+                            "caption": "Fire TV / Android TV built in (ADB: wake + start Plex/Jellyfin app)",
+                            "value": 9
                         }
                     ]
                 },
