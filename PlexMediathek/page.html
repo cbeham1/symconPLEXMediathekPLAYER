@@ -122,13 +122,13 @@ body.hell .pfx{background:#ffffffcc;border-color:#d5dde4;color:#1c252d}
 /* 1.6: pages */
 body.bl,body.bl html{overflow:hidden}
 #wrap{position:relative}
-body.bl .raster{overflow:hidden}body.bl .raster .ti{height:2.5em}
+body.bl .raster{overflow:hidden}.raster{align-content:start;align-items:start}body.bl .raster .ti{height:2.5em}
 .pfx{position:absolute;top:50%;transform:translateY(-50%);width:50px;height:96px;border-radius:14px;background:#0e141acc;border:1px solid #26323e;display:none;align-items:center;justify-content:center;
  font-size:34px;color:#fff;cursor:pointer;z-index:4;user-select:none;backdrop-filter:blur(6px)}
 .pfx:hover{background:var(--acc);color:var(--onacc)}.pfx.l{left:6px}.pfx.r{right:6px}.pfx.aus{opacity:.2;pointer-events:none}
 body.bl .pfx{display:flex}body.bl.abcan .pfx.r{right:50px}body.bl.abcan .raster{margin-right:42px}
-.abc{position:absolute;right:6px;top:8px;bottom:8px;width:34px;display:none;flex-direction:column;justify-content:space-between;align-items:center;background:#0e141a;border:1px solid #26323e;border-radius:17px;padding:6px 0;z-index:5}
-body.bl.abcan .abc{display:flex}.abc b{font-size:12px;color:#a9b9c7;cursor:pointer;width:26px;text-align:center;border-radius:6px;line-height:1.25}.abc b.an{background:var(--acc);color:var(--onacc)}.abc b.leer{opacity:.25;pointer-events:none}
+.abc{position:absolute;right:6px;top:8px;bottom:8px;width:34px;display:none;grid-template-rows:repeat(27,minmax(0,1fr));align-items:center;justify-items:center;background:#0e141a;border:1px solid #26323e;border-radius:17px;padding:6px 0;z-index:5}
+body.bl.abcan .abc{display:grid}.abc b{display:block;font-size:12px;font-weight:700;color:#cfdbe6;cursor:pointer;width:26px;text-align:center;border-radius:6px;line-height:1.5}.abc b:hover{background:#2b3d4e}.abc b.an{background:var(--acc);color:var(--onacc)}.abc b.leer{opacity:.25;pointer-events:none}
 .seiten{display:none;height:40px;align-items:center;justify-content:center;gap:14px;color:#a9b9c7;font-size:14px}body.bl .seiten{display:flex}
 .seiten .pkt{display:flex;gap:7px}.seiten .pkt i{width:10px;height:10px;border-radius:50%;background:#2c3a47;cursor:pointer}.seiten .pkt i.an{background:var(--acc);width:26px;border-radius:5px}
 .raster.an{animation:sein .25s ease-out}@keyframes sein{from{opacity:.3;transform:translateX(var(--dx,0))}}
