@@ -4021,14 +4021,14 @@ class PlexMediathek extends IPSModuleStrict
             // up to five posters as an overlapping deck across the whole card, newest in front, its title below
             $ps = array_slice($d['posters'] ?? [], 0, 5);
             $cnt = max(1, count($ps));
-            $w = round(100 / (1 + ($cnt - 1) * 0.62), 2);          // width so that all posters fit with 38 % overlap
+            $w = round(100 / (1 + ($cnt - 1) * 0.45), 2);          // width so that all posters fit with 55 % overlap
             $deck = '';
             foreach ($ps as $i => $img) {
                 $deck .= '<img src="' . $img . '" style="width:' . $w . '%;aspect-ratio:2/3;object-fit:cover;border-radius:9px;box-shadow:6px 8px 18px #000b;flex:none;position:relative;z-index:' . (10 - $i)
-                    . ($i > 0 ? ';margin-left:-' . round($w * 0.38, 2) . '%;transform:scale(' . (1 - $i * 0.05) . ');transform-origin:left bottom;filter:brightness(' . (1 - $i * 0.1) . ')' : '') . '">';
+                    . ($i > 0 ? ';margin-left:-' . round($w * 0.55, 2) . '%;transform:scale(' . (1 - $i * 0.05) . ');transform-origin:left bottom;filter:brightness(' . (1 - $i * 0.1) . ')' : '') . '">';
             }
             $new = '<div style="' . $card . '"><div style="' . $lab . '">' . $esc(sprintf($this->Translate('New this week · %d'), (int)($d['new'] ?? 0))) . '</div>'
-                . '<div style="flex:1;min-height:0;display:flex;align-items:flex-end;margin-top:clamp(6px,1.6cqh,12px);container-type:size"><div style="display:flex;align-items:flex-end;width:min(100%,calc(100cqh * ' . round(1 / 1.5 * (1 + ($cnt - 1) * 0.62), 3) . '))">' . $deck . '</div></div>'
+                . '<div style="flex:1;min-height:0;display:flex;align-items:flex-end;margin-top:clamp(6px,1.6cqh,12px);container-type:size"><div style="display:flex;align-items:flex-end;width:min(100%,calc(100cqh * ' . round(1 / 1.5 * (1 + ($cnt - 1) * 0.45), 3) . '))">' . $deck . '</div></div>'
                 . (($d['ptitles'][0] ?? '') !== '' ? '<div style="margin-top:8px;font-size:clamp(11px,2.3cqh,15px);color:#c7d2db;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' . $esc($d['ptitles'][0]) . '</div>' : '')
                 . '</div>';
             $kidsVar = @$this->GetIDForIdent('KidsToday');
