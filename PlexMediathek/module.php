@@ -957,6 +957,12 @@ class PlexMediathek extends IPSModuleStrict
             case 'pin':
                 echo json_encode($this->CheckPin((string)($_GET['c'] ?? '')), JSON_UNESCAPED_UNICODE);
                 return;
+            case 'unpin':   // 2.6.1: lock again – this release no longer unlocks TV tile / status either
+                $d = json_decode($this->ReadAttributeString('Pins'), true) ?: [];
+                unset($d['tok'][(string)($_GET['t'] ?? '')]);
+                $this->WriteAttributeString('Pins', (string)json_encode($d));
+                echo '{"ok":true}';
+                return;
             case 'list':
                 if (!$this->Visible($k) || ($this->Locked($k) && !$this->Unlocked())) {
                     echo '{"locked":true}';
@@ -3220,6 +3226,18 @@ class PlexMediathek extends IPSModuleStrict
         return ['ok' => false, 'msg' => $this->Translate('Wrong code')];
     }
 
+    /** 2.6.1: true while any PIN release (token) of the library page is still valid. */
+    private function AnyUnlocked(): bool
+    {
+        $d = json_decode($this->ReadAttributeString('Pins'), true) ?: [];
+        foreach ($d['tok'] ?? [] as $exp) {
+            if ((int)$exp > time()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private function Unlocked(): bool
     {
         $t = (string)($_GET['t'] ?? '');
@@ -3246,6 +3264,17 @@ class PlexMediathek extends IPSModuleStrict
 
     private function NowPlayingText(): string
     {
+        // 2.6.1: while a PIN release is active anywhere, TV tile / remote / status show the real title (history stays protected)
+        $this->showLocked = $this->AnyUnlocked();
+        try {
+            return $this->NowPlayingTextInner();
+        } finally {
+            $this->showLocked = false;
+        }
+    }
+
+    private function NowPlayingTextInner(): string
+    {
         if ($this->JF()) {
             $i = $this->NowPlayingJellyfin();
             if ($i === null) {
@@ -3261,7 +3290,7 @@ class PlexMediathek extends IPSModuleStrict
             if (($m['Player']['machineIdentifier'] ?? '') !== $this->P('PlayerID')) {
                 continue;
             }
-            if ($this->Locked((string)($m['librarySectionID'] ?? ''))) {
+            if (!$this->showLocked && $this->Locked((string)($m['librarySectionID'] ?? ''))) {
                 return $this->Translate('a title from a protected library');
             }
             if (($m['type'] ?? '') === 'episode') {
@@ -3390,6 +3419,16 @@ class PlexMediathek extends IPSModuleStrict
     }
 
     private function NowPlayingHtml(): string
+    {
+        $this->showLocked = $this->AnyUnlocked();   // 2.6.1
+        try {
+            return $this->NowPlayingHtmlInner();
+        } finally {
+            $this->showLocked = false;
+        }
+    }
+
+    private function NowPlayingHtmlInner(): string
     {
         $esc = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         // images as hook URLs (small HTML, browser caches the pictures); data URIs only for an extra Jellyfin server without hook
