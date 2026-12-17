@@ -135,14 +135,17 @@ body.bl.abcan .abc{display:grid}.abc b{display:block;font-size:12px;font-weight:
 /* 1.6: banner of the title playing */
 .ban{display:none;position:relative;overflow:hidden;background:#141c24 center/cover no-repeat;border-bottom:1px solid #26323e}
 .ban::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#10161cf5 0%,#10161cc0 45%,#10161c50 100%),linear-gradient(0deg,#10161c 0%,#10161c00 60%)}
-.ban>*{position:relative}.ban .bi{display:flex;gap:18px;align-items:center;padding:12px 16px}
-.ban img{width:58px;height:87px;border-radius:6px;object-fit:cover;box-shadow:0 6px 18px #000a;background:#1d2731;flex:none}
-.ban .bt{flex:1;min-width:0}.ban small{color:var(--acc2);font-weight:700;letter-spacing:1px;font-size:11px;text-transform:uppercase}
-.ban h3{margin:3px 0 3px;font-size:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}.ban .m{color:#b9c7d3;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ban .pr{height:5px;background:#ffffff22;border-radius:3px;margin-top:8px;max-width:460px;overflow:hidden}.ban .pr i{display:block;height:100%;background:var(--acc)}
-.ban .zt{font-size:12.5px;color:#b9c7d3;margin-top:4px}
-.ban .kn{display:flex;gap:6px;flex:none}.ban .kn span{width:44px;height:44px;border-radius:50%;background:#ffffff1a;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff}
-.ban .kn span.p{background:var(--acc);color:var(--onacc)}.ban .kn svg{width:15px;height:15px;fill:currentColor}
+.ban>*{position:relative}.ban .bi{display:flex;gap:clamp(16px,2vw,32px);align-items:center;padding:clamp(14px,1.6vw,26px) clamp(16px,2vw,32px);min-height:clamp(150px,15vw,250px)}
+.ban img{width:clamp(96px,9vw,150px);aspect-ratio:2/3;height:auto;border-radius:10px;object-fit:cover;box-shadow:0 12px 32px #000c;background:#1d2731;flex:none}
+.ban .bt{flex:1;min-width:0;display:flex;flex-direction:column;gap:clamp(4px,.5vw,8px)}
+.ban small{color:var(--acc2);font-weight:700;letter-spacing:.12em;font-size:clamp(12px,1vw,16px);text-transform:uppercase}
+.ban h3{margin:0;font-size:clamp(24px,2.8vw,46px);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;letter-spacing:-.01em}
+.ban .m{color:#d0dbe4;font-size:clamp(14px,1.25vw,20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ban .pr{height:clamp(7px,.6vw,10px);background:#ffffff26;border-radius:6px;margin-top:clamp(6px,.8vw,12px);max-width:760px;overflow:hidden}.ban .pr i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:6px}
+.ban .zt{font-size:clamp(14px,1.2vw,19px);color:#d0dbe4}.ban .zt b{color:#fff}
+.ban .kn{display:flex;gap:clamp(8px,1vw,14px);flex:none}.ban .kn span{width:clamp(52px,4.6vw,76px);height:clamp(52px,4.6vw,76px);border-radius:50%;background:#ffffff1f;border:1px solid #ffffff26;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff;backdrop-filter:blur(6px)}
+.ban .kn span.p{background:var(--acc);color:var(--onacc);border:0;box-shadow:0 6px 20px #0008}.ban .kn svg{width:clamp(18px,1.6vw,26px);height:clamp(18px,1.6vw,26px);fill:currentColor}
+.ban .kn span:active{transform:scale(.92)}
 body.banan .ctl{display:none}
 </style></head><body>
 <div class="top">
@@ -352,7 +355,7 @@ function knoepfe(){var p=NP&&NP.state=='paused';return '<div class="kn"><span on
 function uhr(s){s=Math.max(0,Math.round(s));var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+('0'+m).slice(-2):m)+':'+('0'+x).slice(-2)}
 function fortschritt(){if(!NP||NP.locked||!NP.dur)return;var pos=NP.pos+(NP.state=='playing'?(Date.now()-NPT)/1000:0),i=document.getElementById('bpi'),z=document.getElementById('bzt');if(!i)return;
  i.style.width=Math.min(100,pos/NP.dur*100)+'%';var ende=new Date(Date.now()+(NP.dur-pos)*1000);
- z.textContent=uhr(pos)+' / '+uhr(NP.dur)+(NP.state=='playing'?' · '+T('Ends at %s').replace('%s',('0'+ende.getHours()).slice(-2)+':'+('0'+ende.getMinutes()).slice(-2)):'')}
+ z.innerHTML=uhr(pos)+' / '+uhr(NP.dur)+(NP.state=='playing'?' &nbsp;·&nbsp; <b>'+e(T('Ends at %s').replace('%s',('0'+ende.getHours()).slice(-2)+':'+('0'+ende.getMinutes()).slice(-2)))+'</b>':'')}
 setInterval(fortschritt,1000);
 function nachBanner(){if(blatt()&&LISTE.length){var first=PG*PER;malen();if(PER){PG=Math.floor(first/PER);malen()}}}
 function status(){clearTimeout(lauf);get('a=status',function(s){if(!s){lauf=setTimeout(status,15000);return}var t=document.getElementById('st');
