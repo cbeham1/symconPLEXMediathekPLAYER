@@ -2600,10 +2600,12 @@ class PlexMediathek extends IPSModuleStrict
                 }
             }
         } elseif ($style === 1) {
-            $open = array_values(array_filter($all, static fn($x) => ($x['ar'] ?? '') !== ''
-                && (($x['typ'] ?? '') === 'show' ? ($x['nv'] ?? 0) === 0 : ($x['v'] ?? 0) === 0 && ($x['o'] ?? 0) === 0)));
+            // real movies / series only (background, summary, year) – no home videos or clips
+            $good = array_values(array_filter($all, static fn($x) => ($x['ar'] ?? '') !== '' && in_array($x['typ'] ?? '', ['movie', 'show'], true)
+                && trim((string)($x['s'] ?? '')) !== '' && ($x['y'] ?? 0) > 0));
+            $open = array_values(array_filter($good, static fn($x) => ($x['typ'] ?? '') === 'show' ? ($x['nv'] ?? 0) === 0 : ($x['v'] ?? 0) === 0 && ($x['o'] ?? 0) === 0));
             if ($open === []) {
-                $open = array_values(array_filter($all, static fn($x) => ($x['ar'] ?? '') !== ''));
+                $open = $good;
             }
             for ($try = 0; $try < 5 && $open !== [] && $d['tip'] === null; $try++) {
                 $x = $open[random_int(0, count($open) - 1)];
