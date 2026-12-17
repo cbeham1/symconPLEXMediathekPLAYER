@@ -182,7 +182,9 @@ function T(s){return CFG.l[s]||s}
 function e(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function bild(p){return p?H+'?a=img&s='+CFG.s+'&p='+encodeURIComponent(p):''}
 function zeit(ms){var m=Math.round(ms/60000);return m>=60?Math.floor(m/60)+' h '+(m%60)+' min':m+' min'}
-function get(q,f){var r=new XMLHttpRequest();r.open('GET',H+'?'+q+'&s='+CFG.s+(TOK?'&t='+TOK:'')+'&ts='+Date.now(),true);r.onload=function(){try{f(JSON.parse(r.responseText))}catch(x){f(null)}};r.onerror=function(){f(null)};r.send()}
+function get(q,f,n){var r=new XMLHttpRequest(),fertig=false;r.open('GET',H+'?'+q+'&s='+CFG.s+(TOK?'&t='+TOK:'')+'&ts='+Date.now(),true);r.timeout=30000;
+ function ende(v){if(fertig)return;fertig=true;f(v)}
+ r.onload=function(){try{ende(JSON.parse(r.responseText))}catch(x){ende(null)}};r.onerror=function(){ende(null)};r.ontimeout=function(){if(!n&&/^a=list/.test(q)){fertig=true;get(q,f,1)}else ende(null)};r.send()}
 document.getElementById('titel').innerHTML=CFG.title;
 if(CFG.srv=='jellyfin'){document.title='Jellyfin';var lg=document.querySelector('.titel svg');lg.setAttribute('viewBox','0 0 92 32');lg.setAttribute('aria-label','jellyfin');
  lg.innerHTML='<defs><linearGradient id="jg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#aa5cc3"/><stop offset="1" stop-color="#00a4dc"/></linearGradient></defs>'

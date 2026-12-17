@@ -773,6 +773,19 @@ class PlexMediathek extends IPSModuleStrict
     }
 
     /** Starts PreloadCovers in the background (form button). */
+    /** Reloads the cached list of a library from the media server (called in the background by the tile). */
+    public function RefreshList(string $Key, int $Server): void
+    {
+        $this->UseServer($Server);
+        $file = $this->Dir() . 'list_' . $this->Key($Key) . '.json';
+        if (is_file($file)) {
+            @touch($file, time() - self::LIST_MAX_AGE - 1);
+        }
+        $stale = false;
+        $this->Items($this->Key($Key), $stale);
+        $this->UseServer(0);
+    }
+
     public function PreloadCoversAsync(): void
     {
         IPS_RunScriptText('PLEXMT_PreloadCovers(' . $this->InstanceID . ');');
@@ -813,7 +826,7 @@ class PlexMediathek extends IPSModuleStrict
                     return;
                 }
                 $stale = false;
-                $items = $this->Items($k, $stale);
+                $items = $this->Items($k, $stale, true);
                 echo json_encode($stale ? ['stale' => true, 'items' => $items] : $items, JSON_UNESCAPED_UNICODE);
                 return;
             case 'episodes':
@@ -2179,12 +2192,17 @@ class PlexMediathek extends IPSModuleStrict
         return max(5, min(120, $this->ReadPropertyInteger('ListTimeout')));
     }
 
-    private function Items(string $key, bool &$stale = false): array
+    private function Items(string $key, bool &$stale = false, bool $quick = false): array
     {
         $file = $this->Dir() . 'list_' . $key . '.json';
-        if (is_file($file) && time() - filemtime($file) < self::LIST_MAX_AGE) {
+        if (is_file($file) && (time() - filemtime($file) < self::LIST_MAX_AGE || $quick)) {
             $l = json_decode((string)file_get_contents($file), true);
             if (is_array($l)) {
+                if ($quick && time() - filemtime($file) >= self::LIST_MAX_AGE) {
+                    // tile: answer at once with the last list, refresh in the background (slow server, e.g. while transcoding)
+                    @touch($file, time() - self::LIST_MAX_AGE + 60);
+                    IPS_RunScriptText('PLEXMT_RefreshList(' . $this->InstanceID . ', ' . var_export($key, true) . ', ' . ($this->alt ? 1 : 0) . ');');
+                }
                 return $l;
             }
         }
