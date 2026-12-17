@@ -3794,7 +3794,7 @@ class PlexMediathek extends IPSModuleStrict
     private function IdleData(int $style): array
     {
         $buf = json_decode($this->GetBuffer('Idle'), true);
-        if (is_array($buf) && ($buf['style'] ?? -1) === $style && ($buf['t'] ?? 0) > time() - 1800 && ($buf['v'] ?? 0) === 5) {
+        if (is_array($buf) && ($buf['style'] ?? -1) === $style && ($buf['t'] ?? 0) > time() - 1800 && ($buf['v'] ?? 0) === 6) {
             return $buf;
         }
         $this->UseServer(0);
@@ -3809,7 +3809,7 @@ class PlexMediathek extends IPSModuleStrict
             }
         }
         $week = time() - 7 * 86400;
-        $d = ['v' => 5, 't' => time(), 'style' => $style, 'new' => count(array_filter($all, static fn($x) => ($x['a'] ?? 0) > $week)), 'posters' => [], 'tip' => null];
+        $d = ['v' => 6, 't' => time(), 'style' => $style, 'new' => count(array_filter($all, static fn($x) => ($x['a'] ?? 0) > $week)), 'posters' => [], 'tip' => null];
         $d['total'] = count($all);
         if ($style === 0 || $style === 4) {
             usort($all, static fn($a, $b) => ($b['a'] ?? 0) <=> ($a['a'] ?? 0));
@@ -3818,6 +3818,7 @@ class PlexMediathek extends IPSModuleStrict
                 if ($img !== '') {
                     $d['posters'][] = $img;
                     $d['ptitles'][] = (string)($x['t'] ?? '');
+                    $d['pkeys'][] = (string)($x['k'] ?? '');
                     $d['pmeta'][] = ['y' => (int)($x['y'] ?? 0), 'd' => (int)($x['d'] ?? 0), 's' => mb_substr((string)($x['s'] ?? ''), 0, 220),
                         'show' => ($x['typ'] ?? '') === 'show', 'st' => (int)($x['st'] ?? 0)];
                 }
@@ -3834,7 +3835,7 @@ class PlexMediathek extends IPSModuleStrict
                 }
                 $art = $this->IdleImage((string)$x['ar'], true);
                 if ($art !== '') {
-                    $d['slides'][] = ['t' => (string)$x['t'], 'y' => (int)($x['y'] ?? 0), 'd' => (int)($x['d'] ?? 0), 's' => mb_substr((string)($x['s'] ?? ''), 0, 240), 'ar' => $art];
+                    $d['slides'][] = ['k' => (string)($x['k'] ?? ''), 't' => (string)$x['t'], 'y' => (int)($x['y'] ?? 0), 'd' => (int)($x['d'] ?? 0), 's' => mb_substr((string)($x['s'] ?? ''), 0, 240), 'ar' => $art];
                 }
                 if (count($d['slides']) >= 5) {
                     break;
@@ -3852,7 +3853,7 @@ class PlexMediathek extends IPSModuleStrict
                 $x = $open[random_int(0, count($open) - 1)];
                 $art = $this->IdleImage((string)$x['ar'], true);
                 if ($art !== '') {
-                    $d['tip'] = ['t' => $x['t'], 'y' => $x['y'] ?? 0, 'd' => $x['d'] ?? 0, 'fsk' => $x['fsk'] ?? null, 'r' => $x['r'] ?? null,
+                    $d['tip'] = ['k' => (string)($x['k'] ?? ''), 't' => $x['t'], 'y' => $x['y'] ?? 0, 'd' => $x['d'] ?? 0, 'fsk' => $x['fsk'] ?? null, 'r' => $x['r'] ?? null,
                         's' => mb_substr((string)($x['s'] ?? ''), 0, 260), 'art' => $art, 'show' => ($x['typ'] ?? '') === 'show', 'st' => $x['st'] ?? 0];
                 }
             }
@@ -3865,7 +3866,7 @@ class PlexMediathek extends IPSModuleStrict
     private function ContinueData(): array
     {
         $c = json_decode($this->GetBuffer('IdleCont'), true);
-        if (is_array($c) && ($c['t'] ?? 0) > time() - 300) {
+        if (is_array($c) && ($c['t'] ?? 0) > time() - 300 && ($c['v'] ?? 0) === 2) {
             return $c['l'];
         }
         $this->UseServer(0);
@@ -3889,7 +3890,7 @@ class PlexMediathek extends IPSModuleStrict
                 $th = $ep ? (!empty($it['SeriesPrimaryImageTag']) ? 'jf/' . $img . '/Primary/' . $it['SeriesPrimaryImageTag'] : '') : (!empty($it['ImageTags']['Primary']) ? 'jf/' . $id . '/Primary/' . $it['ImageTags']['Primary'] : '');
                 $ar = !empty($it['BackdropImageTags'][0]) ? 'jf/' . $id . '/Backdrop/' . $it['BackdropImageTags'][0]
                     : (!empty($it['ParentBackdropImageTags'][0]) ? 'jf/' . ($it['ParentBackdropItemId'] ?? '') . '/Backdrop/' . $it['ParentBackdropImageTags'][0] : '');
-                $l[] = ['t' => $ep ? (string)($it['SeriesName'] ?? '') : (string)($it['Name'] ?? ''),
+                $l[] = ['k' => $id, 't' => $ep ? (string)($it['SeriesName'] ?? '') : (string)($it['Name'] ?? ''),
                     'sub' => $ep ? sprintf('S%02dE%02d · %s', (int)($it['ParentIndexNumber'] ?? 0), (int)($it['IndexNumber'] ?? 0), (string)($it['Name'] ?? '')) : (string)($it['ProductionYear'] ?? ''),
                     'th' => $th !== '' ? $this->ImgUrl($th, false, 0) : '', 'ar' => $ar !== '' ? $this->ImgUrl($ar, true, 0) : '',
                     'pct' => $dur > 0 ? min(100, (int)round($pos / $dur * 100)) : 0, 'rest' => $dur > 0 ? intdiv(max(0, $dur - $pos) + 59, 60) : 0];
@@ -3904,14 +3905,14 @@ class PlexMediathek extends IPSModuleStrict
                 $ar = (string)($m['art'] ?? $m['grandparentArt'] ?? '');
                 $dur = (int)(($m['duration'] ?? 0) / 1000);
                 $pos = (int)(($m['viewOffset'] ?? 0) / 1000);
-                $l[] = ['t' => $ep ? (string)($m['grandparentTitle'] ?? '') : (string)($m['title'] ?? ''),
+                $l[] = ['k' => (string)($m['ratingKey'] ?? ''), 't' => $ep ? (string)($m['grandparentTitle'] ?? '') : (string)($m['title'] ?? ''),
                     'sub' => $ep ? sprintf('S%02dE%02d · %s', (int)($m['parentIndex'] ?? 0), (int)($m['index'] ?? 0), (string)($m['title'] ?? '')) : (string)($m['year'] ?? ''),
                     'th' => $th !== '' && $this->Cover($th, false) !== '' ? $this->ImgUrl($th, false, 0) : '',
                     'ar' => $ar !== '' && $this->Cover($ar, true) !== '' ? $this->ImgUrl($ar, true, 0) : '',
                     'pct' => $dur > 0 ? min(100, (int)round($pos / $dur * 100)) : 0, 'rest' => $dur > 0 ? intdiv(max(0, $dur - $pos) + 59, 60) : 0];
             }
         }
-        $this->SetBuffer('IdleCont', (string)json_encode(['t' => time(), 'l' => $l]));
+        $this->SetBuffer('IdleCont', (string)json_encode(['v' => 2, 't' => time(), 'l' => $l]));
         return $l;
     }
 
@@ -3928,6 +3929,12 @@ class PlexMediathek extends IPSModuleStrict
         return htmlspecialchars($this->HookPath() . '?' . ($server === 1 ? 's=1&' : '') . 'a=img&p=' . rawurlencode($path) . ($large ? '&g=1' : ''), ENT_QUOTES);
     }
 
+    /** data attributes that let the tile page start a title on tap (only in the gear/hook mode) */
+    private function PlayAttr(string $key, bool $resume = false): string
+    {
+        return $key !== '' && $this->ReadPropertyBoolean('NowPlayingSwitch') ? ' data-play="' . htmlspecialchars($key) . '" data-f="' . ($resume ? 1 : 0) . '"' : '';
+    }
+
     /** idle picture chosen in the tile (gear), null = instance setting */
     private ?int $idleOverride = null;
 
@@ -3938,15 +3945,18 @@ class PlexMediathek extends IPSModuleStrict
             'Bento overview (clock, continue watching, new, screen time)', 'Ambient gallery (scenes of new titles, glass card)'];
         $cfg = json_encode(['hook' => $this->HookPath(), 'def' => $this->ReadPropertyInteger('IdleStyle'),
             'iv' => max(5, $this->ReadPropertyInteger('NowPlayingInterval')), 'names' => array_map(fn($n) => preg_replace('/\s*\(.*$/', '', $this->Translate($n)), $names),
-            'title' => $this->Translate('Picture when nothing plays')], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
+            'title' => $this->Translate('Picture when nothing plays'), 'start' => '▶ ' . $this->Translate('Starting on the TV …'),
+            'locked' => '🔒 ' . $this->Translate('Protected – please open it in the library'), 'fail' => $this->Translate('Could not be started')], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
         return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'
             . 'html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:Segoe UI,Arial,sans-serif}#np{height:100%}'
             . '#zr{position:absolute;top:10px;right:10px;z-index:20;width:36px;height:36px;border-radius:50%;background:#0008;border:1px solid #ffffff22;color:#cfdbe6;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .2s}'
             . '#zr:hover{opacity:1}#zr svg{width:19px;height:19px}'
             . '#wahl{position:absolute;top:52px;right:10px;z-index:21;background:#141c24;border:1px solid #2c3a47;border-radius:14px;padding:6px;display:none;box-shadow:0 12px 30px #000a;color:#e6eef5}'
             . '#wahl.an{display:block}#wahl small{display:block;padding:6px 12px;color:#8fa3b5;font-size:12px}#wahl b{display:block;padding:11px 16px;border-radius:9px;font-weight:500;font-size:15px;cursor:pointer;white-space:nowrap}'
-            . '#wahl b:hover{background:#243140}#wahl b.an{background:#e5a00d;color:#17110a}</style></head><body>'
-            . '<div id="np"></div><div id="zr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div><div id="wahl"></div>'
+            . '#wahl b:hover{background:#243140}#wahl b.an{background:#e5a00d;color:#17110a}'
+            . '[data-play]{cursor:pointer;transition:transform .15s,filter .15s}[data-play]:hover{transform:translateY(-3px);filter:brightness(1.12)}[data-play]:active{transform:scale(.97)}'
+            . '#toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;background:#000d;color:#fff;padding:9px 18px;border-radius:20px;font-size:15px;opacity:0;transition:opacity .3s;pointer-events:none}#toast.an{opacity:1}</style></head><body>'
+            . '<div id="np"></div><div id="toast"></div><div id="zr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div><div id="wahl"></div>'
             . '<script>var NC=' . $cfg . ';'
             . 'function lsg(k){try{return localStorage.getItem(k)}catch(x){var m=(window.name||"").match(new RegExp("(?:^|;)"+k+"=([^;]*)"));return m?decodeURIComponent(m[1]):null}}'
             . 'function lss(k,v){try{localStorage.setItem(k,v)}catch(x){window.name=(window.name||"").replace(new RegExp("(?:^|;)"+k+"=[^;]*"),"")+";"+k+"="+encodeURIComponent(v)}}'
@@ -3958,6 +3968,10 @@ class PlexMediathek extends IPSModuleStrict
             . 'document.getElementById("zr").onclick=function(e){e.stopPropagation();menu();document.getElementById("wahl").classList.toggle("an")};'
             . 'document.getElementById("wahl").onclick=function(e){var b=e.target.closest("[data-s]");if(!b)return;ST=+b.getAttribute("data-s");lss("plexmt_idle",ST);this.classList.remove("an");last="";load()};'
             . 'document.addEventListener("click",function(e){if(!e.target.closest("#wahl,#zr"))document.getElementById("wahl").classList.remove("an")});'
+            . 'function toast(t){var x=document.getElementById("toast");x.textContent=t;x.classList.add("an");clearTimeout(toast.t);toast.t=setTimeout(function(){x.classList.remove("an")},2500)}'
+            . 'document.getElementById("np").addEventListener("click",function(e){var b=e.target.closest("[data-play]");if(!b)return;toast(NC.start);'
+            . 'var r=new XMLHttpRequest();r.open("GET",NC.hook+"?a=play&k="+encodeURIComponent(b.getAttribute("data-play"))+"&f="+b.getAttribute("data-f")+"&ts="+Date.now(),true);'
+            . 'r.onload=function(){try{var j=JSON.parse(r.responseText);if(!j.ok)toast(j.locked?NC.locked:NC.fail)}catch(x){toast(NC.fail)}setTimeout(load,4000)};r.onerror=function(){toast(NC.fail)};r.send()});'
             . 'load();</script></body></html>';
     }
 
@@ -4007,7 +4021,7 @@ class PlexMediathek extends IPSModuleStrict
                 . '<div style="color:#9fb0bf;font-size:clamp(12px,2.5cqh,17px)">' . $esc($sub) . '</div><div class="pmt-cs" style="margin-top:clamp(8px,2.4cqh,16px)">' . $chips . '</div></div>';
             if ($cont !== []) {
                 $c = $cont[0];
-                $cw = '<div style="' . $card . ';grid-column:span 2;flex-direction:row;gap:clamp(10px,2.6cqh,18px);align-items:center;'
+                $cw = '<div' . $this->PlayAttr($c['k'] ?? '', true) . ' style="' . $card . ';grid-column:span 2;flex-direction:row;gap:clamp(10px,2.6cqh,18px);align-items:center;'
                     . ($c['ar'] !== '' ? 'background:linear-gradient(90deg,#161e27 25%,#161e27b0),url(\'' . $c['ar'] . '\') center/cover' : '') . '">'
                     . ($c['th'] !== '' ? '<img src="' . $c['th'] . '" style="height:100%;max-height:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;box-shadow:0 10px 26px #000a;flex:none">' : '')
                     . '<div style="min-width:0"><div style="' . $lab . '">' . $esc($this->Translate('Continue watching')) . '</div>'
@@ -4018,19 +4032,16 @@ class PlexMediathek extends IPSModuleStrict
                 $cw = '<div style="' . $card . ';grid-column:span 2;justify-content:center"><div style="' . $lab . '">' . $esc($this->Translate('Continue watching')) . '</div>'
                     . '<div style="color:#9fb0bf;font-size:clamp(13px,2.8cqh,18px);margin-top:8px">' . $esc($this->Translate('Nothing started – time for something new.')) . '</div></div>';
             }
-            // up to five posters as an overlapping deck across the whole card, newest in front, its title below
-            $ps = array_slice($d['posters'] ?? [], 0, 5);
-            $cnt = max(1, count($ps));
-            $w = round(100 / (1 + ($cnt - 1) * 0.45), 2);          // width so that all posters fit with 55 % overlap
-            $deck = '';
-            foreach ($ps as $i => $img) {
-                $deck .= '<img src="' . $img . '" style="width:' . $w . '%;aspect-ratio:2/3;object-fit:cover;border-radius:9px;box-shadow:6px 8px 18px #000b;flex:none;position:relative;z-index:' . (10 - $i)
-                    . ($i > 0 ? ';margin-left:-' . round($w * 0.55, 2) . '%;transform:scale(' . (1 - $i * 0.05) . ');transform-origin:left bottom;filter:brightness(' . (1 - $i * 0.1) . ')' : '') . '">';
+            // five posters side by side with title, tap = play
+            $row = '';
+            foreach (array_slice($d['posters'] ?? [], 0, 5) as $i => $img) {
+                $row .= '<div' . $this->PlayAttr($d['pkeys'][$i] ?? '') . ' style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;justify-content:flex-end">'
+                    . '<div style="position:relative"><img src="' . $img . '" style="width:100%;max-height:calc(100cqh - 34px);aspect-ratio:2/3;object-fit:cover;border-radius:10px;box-shadow:0 8px 20px #000a;display:block">'
+                    . ($i === 0 ? '<span style="position:absolute;top:6px;left:6px;background:#e5a00d;color:#17110a;font-size:10px;font-weight:800;letter-spacing:.06em;padding:2px 6px;border-radius:5px">NEU</span>' : '') . '</div>'
+                    . '<div style="font-size:clamp(10px,2cqh,13px);color:#c7d2db;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' . $esc($d['ptitles'][$i] ?? '') . '</div></div>';
             }
             $new = '<div style="' . $card . '"><div style="' . $lab . '">' . $esc(sprintf($this->Translate('New this week · %d'), (int)($d['new'] ?? 0))) . '</div>'
-                . '<div style="flex:1;min-height:0;display:flex;align-items:flex-end;margin-top:clamp(6px,1.6cqh,12px);container-type:size"><div style="display:flex;align-items:flex-end;width:min(100%,calc(100cqh * ' . round(1 / 1.5 * (1 + ($cnt - 1) * 0.45), 3) . '))">' . $deck . '</div></div>'
-                . (($d['ptitles'][0] ?? '') !== '' ? '<div style="margin-top:8px;font-size:clamp(11px,2.3cqh,15px);color:#c7d2db;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' . $esc($d['ptitles'][0]) . '</div>' : '')
-                . '</div>';
+                . '<div style="flex:1;min-height:0;display:flex;gap:clamp(6px,1.4cqh,12px);align-items:flex-end;margin-top:clamp(8px,2cqh,14px);container-type:size">' . $row . '</div></div>';
             $kidsVar = @$this->GetIDForIdent('KidsToday');
             if ($kidsVar !== false && trim($this->ReadPropertyString('KidsUsers')) !== '') {
                 $min = (int)GetValueInteger($kidsVar);
@@ -4047,7 +4058,7 @@ class PlexMediathek extends IPSModuleStrict
                     . '<div style="margin-top:auto;font-size:clamp(28px,10cqh,60px);font-weight:700">' . (int)($d['total'] ?? 0)
                     . ' <span style="font-size:.4em;color:#9fb0bf;font-weight:400">' . $esc($this->Translate('titles')) . '</span></div></div>';
             }
-            return $css . '<div class="pmt" style="background:#0e1319;container-type:size"><div style="position:absolute;inset:0;padding:clamp(10px,2.4cqh,18px);display:grid;grid-template-columns:1.25fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:clamp(8px,2cqh,14px)">'
+            return $css . '<div class="pmt" style="background:#0e1319;container-type:size"><div style="position:absolute;inset:0;padding:clamp(10px,2.4cqh,18px);display:grid;grid-template-columns:1.1fr 1.45fr .8fr;grid-template-rows:1fr 1fr;gap:clamp(8px,2cqh,14px)">'
                 . $hi . $cw . $new . $last . '</div></div>';
         }
         if ($style === 5 && $z === 'idle' && ($d['slides'] ?? []) !== []) {
@@ -4071,7 +4082,7 @@ class PlexMediathek extends IPSModuleStrict
                 $layers .= '<div style="position:absolute;inset:0;' . $anim . '">'
                     . '<div style="position:absolute;inset:-4%;background:url(\'' . $x['ar'] . '\') center/cover;animation:pmtkb 26s ease-in-out infinite alternate"></div>'
                     . '<div style="position:absolute;inset:0;background:linear-gradient(0deg,#0b0f13cc 0%,#0b0f1300 45%),linear-gradient(180deg,#0b0f1380 0%,#0b0f1300 25%)"></div>'
-                    . '<div style="position:absolute;left:clamp(16px,4cqh,32px);bottom:clamp(16px,5cqh,34px);max-width:min(560px,62%);padding:clamp(14px,3.4cqh,24px);border-radius:20px;background:#ffffff14;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid #ffffff26">'
+                    . '<div' . $this->PlayAttr($x['k'] ?? '') . ' style="position:absolute;left:clamp(16px,4cqh,32px);bottom:clamp(16px,5cqh,34px);max-width:min(560px,62%);padding:clamp(14px,3.4cqh,24px);border-radius:20px;background:#ffffff14;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid #ffffff26">'
                     . '<div style="color:#f2b42a;font-weight:700;letter-spacing:.12em;font-size:clamp(10px,1.9cqh,13px)">' . $esc(mb_strtoupper($this->Translate('New in the library'))) . ' · ' . ($i + 1) . ' / ' . $n . '</div>'
                     . '<div style="margin:6px 0;font-size:clamp(20px,7cqh,46px);font-weight:700;line-height:1.05">' . $esc($x['t']) . '</div>'
                     . ($meta !== '' ? '<div style="color:#c7d2db;font-size:clamp(12px,2.4cqh,15px);margin-bottom:6px">' . $esc($meta) . '</div>' : '')
@@ -4148,12 +4159,12 @@ class PlexMediathek extends IPSModuleStrict
                 : ($m0['d'] ? $this->MinutesText((int)$m0['d']) : '')]));
             $row = '';
             foreach (array_slice($p, 1, 4) as $i => $img) {
-                $row .= '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px"><img src="' . $img . '" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;box-shadow:0 8px 22px #000a">'
+                $row .= '<div' . $this->PlayAttr($d['pkeys'][$i + 1] ?? '') . ' style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px"><img src="' . $img . '" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;box-shadow:0 8px 22px #000a">'
                     . '<div style="font-size:clamp(11px,2.3cqh,15px);color:#c7d2db;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' . $esc($t[$i + 1] ?? '') . '</div></div>';
             }
             $right = '<div style="flex:none;width:56%;height:100%;display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,3cqh,22px);min-width:0">'
                 . '<div style="color:#e5a00d;font-weight:700;letter-spacing:.14em;font-size:clamp(11px,2cqh,14px)">' . $esc(mb_strtoupper($this->Translate('New in the library'))) . '</div>'
-                . '<div style="display:flex;gap:clamp(12px,3cqh,24px);align-items:flex-end;min-height:0">'
+                . '<div' . $this->PlayAttr($d['pkeys'][0] ?? '') . ' style="display:flex;gap:clamp(12px,3cqh,24px);align-items:flex-end;min-height:0">'
                 . '<img src="' . $p[0] . '" style="height:clamp(120px,46cqh,320px);aspect-ratio:2/3;object-fit:cover;border-radius:14px;box-shadow:0 16px 40px #000c;flex:none">'
                 . '<div style="min-width:0;padding-bottom:4px"><div style="font-size:clamp(18px,6cqh,40px);font-weight:700;line-height:1.1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' . $esc($t[0] ?? '') . '</div>'
                 . ($meta !== '' ? '<div style="color:#c7d2db;font-size:clamp(12px,2.6cqh,17px);margin-top:6px">' . $esc($meta) . '</div>' : '')

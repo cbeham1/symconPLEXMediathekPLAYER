@@ -412,7 +412,10 @@
             "Saturday": "Samstag",
             "Picture switchable in the tile (gear, kept per device)": "Ruhebild in der Kachel umschaltbar (Zahnrad, je Gerät gemerkt)",
             "Taken over from #%d (%s) into the form – please apply the changes.": "Aus #%d (%s) ins Formular übernommen – bitte Änderungen übernehmen.",
-            "The PHP extension gmp needed for ADB is missing in this Symcon installation.": "Die für ADB nötige PHP-Erweiterung gmp fehlt in dieser Symcon-Installation."
+            "The PHP extension gmp needed for ADB is missing in this Symcon installation.": "Die für ADB nötige PHP-Erweiterung gmp fehlt in dieser Symcon-Installation.",
+            "Starting on the TV …": "Wird am TV gestartet …",
+            "Protected – please open it in the library": "Geschützt – bitte in der Mediathek öffnen",
+            "Could not be started": "Konnte nicht gestartet werden"
         }
     }
 }
