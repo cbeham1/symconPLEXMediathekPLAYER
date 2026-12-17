@@ -197,6 +197,16 @@ forward and app buttons (Plex or Jellyfin first, then Netflix, Prime Video, YouT
 built-in TV control (LG, Samsung, Sony, Roku, Fire TV / Android TV via ADB); with other players (e.g. Apple TV) the remote of the
 Plex / Jellyfin app while it is open.
 
+## TV status variables (from 2.6)
+
+With built-in TV control (LG, Samsung, Sony, Roku, Fire TV / Android TV) the option **"TV status variables"** under "Switching on the TV"
+creates three variables that replace a separate TV module (e.g. for scenes "TV on → dim the light"):
+
+- **TV on** (Boolean, switchable – `RequestAction(ID, false)` switches off), queried every 30 s (adjustable). LG like webOS: state
+  "Active", "Screen Off" or "Screen Saver" = on.
+- **TV app** – app in the foreground by name (Netflix, Live TV, HDMI 1 …; LG: app names after "Pair with TV"), empty on the home screen or with the TV off.
+- **Message to TV** (LG only) – a written text is shown as a notification on the TV; also `PLEXMT_ShowMessage(ID, 'Text')`.
+
 ## Announcements and messages
 
 - **Infodurchsagen** (announcement modules): the instance offers `PLEXMT_GetAnnouncement` and is found automatically.
@@ -220,6 +230,8 @@ Scripts for switching on / starting the app receive `$_IPS['ACTION']` (`PowerOn`
 | `PLEXMT_Diagnose(int $id)` | Player diagnosis without token: players at the server, devices of the Plex account (provides, online, local address), control path |
 | `PLEXMT_PairTV(int $id)` | LG webOS built in: pair with the TV (confirm on the TV) |
 | `PLEXMT_TestTV(int $id)` | LG webOS built in: check the connection, app in the foreground |
+| `PLEXMT_ShowMessage(int $id, string $Text)` | LG built in: notification on the TV (true = shown) |
+| `PLEXMT_UpdateTV(int $id)` | Update the TV status variables now |
 | `PLEXMT_GetAnnouncement(int $id, string $Context)` | Announcement interface v1 (JSON `{"version":1,"source",…,"items":[{"topic","text","severity","reason"}]}`) |
 
 ## Donate

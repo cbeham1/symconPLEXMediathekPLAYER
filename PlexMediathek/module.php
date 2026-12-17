@@ -90,6 +90,9 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterPropertyInteger('PowerScript', 0);
         $this->RegisterPropertyInteger('AppScript', 0);
         $this->RegisterPropertyInteger('WaitTime', 45);
+        $this->RegisterPropertyBoolean('TVVariables', false);         // built-in control: variables TV on / TV app / message to TV
+        $this->RegisterPropertyInteger('TVInterval', 30);
+        $this->RegisterAttributeString('LGAppTitles', '{}');
         // Libraries
         $this->RegisterPropertyString('Libraries', '[]');
         $this->RegisterPropertyString('PIN', '');
@@ -153,6 +156,7 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterTimer('Covers', 0, 'PLEXMT_PreloadCovers($_IPS[\'TARGET\']);');
         $this->RegisterTimer('NowPlaying', 0, 'PLEXMT_UpdateNowPlaying($_IPS[\'TARGET\']);');
         $this->RegisterTimer('History', 0, 'PLEXMT_UpdateHistory($_IPS[\'TARGET\']);');
+        $this->RegisterTimer('TV', 0, 'PLEXMT_UpdateTV($_IPS[\'TARGET\']);');
         $this->SetVisualizationType(1);
     }
 
@@ -197,6 +201,19 @@ class PlexMediathek extends IPSModuleStrict
                 $this->SetValue('Remote', $frame);
             }
         }
+        // TV status variables (built-in TV control): replace the variables of a separate TV module
+        $tv = $this->TVVarsOn();
+        $mode = $this->ReadPropertyInteger('PowerMode');
+        $this->MaintainVariable('TVPower', $this->Translate('TV on'), VARIABLETYPE_BOOLEAN, '~Switch', 7, $tv);
+        $this->MaintainVariable('TVApp', $this->Translate('TV app'), VARIABLETYPE_STRING, '', 8, $tv);
+        $this->MaintainVariable('TVMessage', $this->Translate('Message to TV'), VARIABLETYPE_STRING, '', 9, $tv && $mode === 5);
+        if ($tv) {
+            $this->EnableAction('TVPower');
+            if ($mode === 5) {
+                $this->EnableAction('TVMessage');
+            }
+        }
+        $this->SetTimerInterval('TV', $tv ? max(10, $this->ReadPropertyInteger('TVInterval')) * 1000 : 0);
 
         $this->RegisterMessage(0, IPS_KERNELSTARTED);
         $hookOk = true;
@@ -305,6 +322,13 @@ class PlexMediathek extends IPSModuleStrict
                 $this->UpdateFormField('ServerType', 'value', $jf);
                 $this->UpdateFormField('ServerURL', 'value', $url);
                 $this->RequestAction('ServerTypeChanged', $jf);
+                return;
+            case 'TVPower':
+                $this->TVSetPower((bool)$Value);
+                return;
+            case 'TVMessage':
+                $this->SetValue('TVMessage', (string)$Value);
+                $this->ShowMessage((string)$Value);
                 return;
             case 'PlayAsync':
                 $d = json_decode((string)$Value, true);
@@ -444,6 +468,8 @@ class PlexMediathek extends IPSModuleStrict
             'TVHint'        => $builtin,
             'LGButtons'     => $builtin,
             'LGTakeover'    => $mode === 5,
+            'TVVariables'   => $builtin,
+            'TVInterval'    => $builtin,
         ];
     }
 
@@ -2047,6 +2073,10 @@ class PlexMediathek extends IPSModuleStrict
                 $ok = $mode !== 0;
             }
         }
+        if ($Key === 'power' && $this->TVVarsOn()) {
+            $this->SetBuffer('RemotePower', '');
+            $this->SetTimerInterval('TV', 8000);   // update „TV on“ soon
+        }
         $this->SendDebug('Remote', $Key . ' -> ' . ($ok ? 'ok' : 'failed'), 0);
         return $ok;
     }
@@ -2365,6 +2395,134 @@ class PlexMediathek extends IPSModuleStrict
         }
         $this->SetBuffer('RemotePower', (string)json_encode(['t' => time(), 'p' => $p]));
         return $p;
+    }
+
+    // ------------------------------------------------------------------ TV status variables
+
+    private function TVVarsOn(): bool
+    {
+        return $this->ReadPropertyBoolean('TVVariables') && $this->ReadPropertyInteger('PowerMode') >= 5;
+    }
+
+    /** Timer: power state and foreground app of the TV into the variables „TV on“ and „TV app“. */
+    public function UpdateTV(): void
+    {
+        if (!$this->TVVarsOn()) {
+            $this->SetTimerInterval('TV', 0);
+            return;
+        }
+        $mode = $this->ReadPropertyInteger('PowerMode');
+        $on = false;
+        $id = '';
+        if ($mode === 5) {
+            $s = $this->LGConnect(2);
+            if ($s !== null) {
+                if ($this->LGRegister($s, 0)) {
+                    // like webOS: reachable and state Active / Screen Off / Screen Saver = on (Active Standby = off)
+                    $p = $this->LGRequest($s, 'ssap://com.webos.service.tvpower/power/getPowerState');
+                    $state = is_array($p) ? (string)($p['state'] ?? 'Active') : 'Active';
+                    $on = in_array($state, ['Active', 'Screen Off', 'Screen Saver'], true) && !isset($p['processing']);
+                    if ($on) {
+                        $id = (string)($this->LGRequest($s, 'ssap://com.webos.applicationManager/getForegroundAppInfo')['appId'] ?? '');
+                        if ($id !== '' && !isset(json_decode($this->ReadAttributeString('LGAppTitles'), true)[$id])) {
+                            $this->LGLoadAppTitles($s);
+                        }
+                    }
+                } else {
+                    $on = true;   // reachable but not paired
+                }
+                fclose($s);
+            }
+        } else {
+            $this->SetBuffer('RemotePower', '');
+            $on = $this->RemotePower() === true;
+            if ($on && $mode === 9) {
+                $id = $this->AdbForegroundApp();
+            }
+        }
+        $this->SetBuffer('RemotePower', (string)json_encode(['t' => time(), 'p' => $on]));
+        $this->SetBuffer('TVAppId', $id);
+        if ($this->GetValue('TVPower') !== $on) {
+            $this->SetValue('TVPower', $on);
+        }
+        $title = $on ? $this->AppTitle($id) : '';
+        if ($this->GetValue('TVApp') !== $title) {
+            $this->SetValue('TVApp', $title);
+        }
+        $this->SetTimerInterval('TV', max(10, $this->ReadPropertyInteger('TVInterval')) * 1000);
+    }
+
+    /** Switches the TV on or off (variable „TV on“). */
+    private function TVSetPower(bool $on): void
+    {
+        $this->SetBuffer('RemotePower', '');
+        $cur = $this->RemotePower();
+        if ($cur !== $on) {
+            if ($on && $cur === null) {
+                $this->TVWake();
+            } else {
+                $this->RemoteKey('power');   // brand functions switch according to the current state
+            }
+        }
+        $this->SetBuffer('RemotePower', (string)json_encode(['t' => time(), 'p' => $on]));
+        if ($this->GetValue('TVPower') !== $on) {
+            $this->SetValue('TVPower', $on);
+        }
+        // check the real state soon
+        $this->SetTimerInterval('TV', ($on ? 20 : 8) * 1000);
+    }
+
+    /** Shows a short message on the TV (LG webOS toast); true = shown. */
+    public function ShowMessage(string $Text): bool
+    {
+        if ($this->ReadPropertyInteger('PowerMode') !== 5 || trim($Text) === '') {
+            return false;
+        }
+        $ok = $this->LGCall('ssap://system.notifications/createToast', ['message' => mb_substr(trim($Text), 0, 250)]) !== null;
+        $this->SendDebug('LG', 'message: ' . ($ok ? 'ok' : 'failed (TV off?)'), 0);
+        return $ok;
+    }
+
+    /** Titles of the installed LG apps (needs the extended rights after „Pair with TV“); at most once per hour. */
+    private function LGLoadAppTitles($s): void
+    {
+        if ((int)$this->GetBuffer('LGTitlesAt') > time() - 3600) {
+            return;
+        }
+        $this->SetBuffer('LGTitlesAt', (string)time());
+        $p = $this->LGRequest($s, 'ssap://com.webos.applicationManager/listLaunchPoints');
+        $titles = [];
+        foreach ($p['launchPoints'] ?? [] as $lp) {
+            if (($lp['id'] ?? '') !== '' && ($lp['title'] ?? '') !== '') {
+                $titles[(string)$lp['id']] = (string)$lp['title'];
+            }
+        }
+        if ($titles !== []) {
+            $this->WriteAttributeString('LGAppTitles', (string)json_encode($titles, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        }
+    }
+
+    private const APP_NAMES = ['com.amazon.tv.launcher' => '', 'com.google.android.tvlauncher' => '', 'com.google.android.apps.tv.launcherx' => '', 'com.amazon.firebat' => 'Prime Video',
+        'com.amazon.avod' => 'Prime Video', 'com.plexapp' => 'Plex', 'org.jellyfin.androidtv' => 'Jellyfin', 'netflix' => 'Netflix', 'amazon' => 'Prime Video', 'youtube.leanback' => 'YouTube', 'com.webos.app.livetv' => 'Live TV',
+        'com.disney' => 'Disney+', 'org.jellyfin.webos' => 'Jellyfin', 'cdp-30' => 'Plex', 'plex' => 'Plex', 'com.webos.app.hdmi' => 'HDMI',
+        'com.webos.app.browser' => 'Browser', 'spotify' => 'Spotify', 'dazn' => 'DAZN', 'appletv' => 'Apple TV', 'joyn' => 'Joyn', 'zdf' => 'ZDF', 'ard' => 'ARD'];
+
+    /** Display name of an app ID; '' = none / home screen / launcher. */
+    private function AppTitle(string $id): string
+    {
+        if ($id === '' || in_array($id, ['com.webos.app.home', 'com.webos.app.homeconnect', 'com.webos.app.screensaver'], true)) {
+            return '';
+        }
+        if (preg_match('/^com\.webos\.app\.hdmi(\d)$/', $id, $m)) {
+            return 'HDMI ' . $m[1];
+        }
+        foreach (self::APP_NAMES as $k => $n) {
+            if (stripos($id, $k) !== false) {
+                return $n;
+            }
+        }
+        $titles = json_decode($this->ReadAttributeString('LGAppTitles'), true);
+        return is_array($titles) && isset($titles[$id]) ? (string)$titles[$id] : $id;
     }
 
     /** Remote control page (hook ?a=remote). */
@@ -3498,7 +3656,10 @@ class PlexMediathek extends IPSModuleStrict
             return (string)($c['a'] ?? '');
         }
         $id = '';
-        if ($mode === 9) {
+        if ($this->TVVarsOn()) {
+            // the TV timer already asks the TV – no second connection
+            $id = $this->GetValue('TVPower') ? $this->GetBuffer('TVAppId') : '';
+        } elseif ($mode === 9) {
             $id = $this->AdbAwake() === true ? $this->AdbForegroundApp() : '';
         } elseif ($mode === 5) {
             $s = $this->LGConnect(2);
@@ -3519,26 +3680,10 @@ class PlexMediathek extends IPSModuleStrict
                 }
             }
         }
-        $names = ['com.amazon.tv.launcher' => '', 'com.google.android.tvlauncher' => '', 'com.google.android.apps.tv.launcherx' => '', 'com.amazon.firebat' => 'Prime Video',
-            'com.amazon.avod' => 'Prime Video', 'com.plexapp' => 'Plex', 'org.jellyfin.androidtv' => 'Jellyfin', 'netflix' => 'Netflix', 'amazon' => 'Prime Video', 'youtube.leanback' => 'YouTube', 'com.webos.app.livetv' => 'Live TV',
-            'com.disney' => 'Disney+', 'org.jellyfin.webos' => 'Jellyfin', 'cdp-30' => 'Plex', 'plex' => 'Plex', 'com.webos.app.hdmi' => 'HDMI',
-            'com.webos.app.browser' => 'Browser', 'spotify' => 'Spotify', 'dazn' => 'DAZN', 'appletv' => 'Apple TV', 'joyn' => 'Joyn', 'zdf' => 'ZDF', 'ard' => 'ARD'];
-        $name = '';
-        if ($id !== '' && !in_array($id, ['com.webos.app.home', 'com.webos.app.homeconnect', 'com.webos.app.screensaver'], true)) {
-            $name = $id;
-            foreach ($names as $k => $n) {
-                if (stripos($id, $k) !== false) {
-                    $name = $n;
-                    break;
-                }
-            }
-            if ($name === '' ) {
-                $id = '';   // home screen / launcher
-            }
-            // Plex / Jellyfin app without a session (menu) is not recorded
-            if (in_array($name, ['Plex', 'Jellyfin'], true)) {
-                $name = '';
-            }
+        $name = $this->AppTitle($id);
+        // Plex / Jellyfin app without a session (menu) is not recorded
+        if (in_array($name, ['Plex', 'Jellyfin'], true)) {
+            $name = '';
         }
         $this->SetBuffer('TVApp', (string)json_encode(['t' => time(), 'a' => $name]));
         return $name;

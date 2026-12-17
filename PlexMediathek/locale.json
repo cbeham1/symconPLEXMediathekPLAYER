@@ -60,7 +60,7 @@
             "No episodes": "Keine Folgen",
             "Loading episodes …": "Lade Folgen …",
             "Command not received (Plex app open?)": "Befehl nicht angekommen (Plex am TV offen?)",
-            "TV on": "TV an",
+            "TV on": "TV ein",
             "TV off": "TV aus",
             "Ready": "Bereit",
             "Lock again": "Wieder sperren",
@@ -415,7 +415,11 @@
             "The PHP extension gmp needed for ADB is missing in this Symcon installation.": "Die für ADB nötige PHP-Erweiterung gmp fehlt in dieser Symcon-Installation.",
             "Starting on the TV …": "Wird am TV gestartet …",
             "Protected – please open it in the library": "Geschützt – bitte in der Mediathek öffnen",
-            "Could not be started": "Konnte nicht gestartet werden"
+            "Could not be started": "Konnte nicht gestartet werden",
+            "TV app": "TV-App",
+            "Message to TV": "Meldung an TV",
+            "TV status variables: „TV on“ (switchable), „TV app“, „Message to TV“ (LG) – replace a separate TV module": "TV-Statusvariablen: „TV ein“ (schaltbar), „TV-App“, „Meldung an TV“ (LG) – ersetzen ein eigenes TV-Modul",
+            "Query the TV every": "TV abfragen alle"
         }
     }
 }

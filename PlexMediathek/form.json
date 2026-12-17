@@ -280,6 +280,19 @@
                     "maximum": 180
                 },
                 {
+                    "type": "CheckBox",
+                    "name": "TVVariables",
+                    "caption": "TV status variables: „TV on“ (switchable), „TV app“, „Message to TV“ (LG) – replace a separate TV module"
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "TVInterval",
+                    "caption": "Query the TV every",
+                    "suffix": "s",
+                    "minimum": 10,
+                    "maximum": 600
+                },
+                {
                     "type": "Label",
                     "caption": "With LG webOS the power variable of the device is found automatically."
                 }

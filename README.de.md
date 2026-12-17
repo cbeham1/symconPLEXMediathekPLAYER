@@ -211,6 +211,16 @@ Zurück/Home/Ton aus/Menü, Zurückspulen/Play/Pause/Stopp/Vorspulen und App-Kn�
 YouTube, Disney+ – eigene Liste als `Name=App-ID; …`). Gesteuert wird über die eingebaute TV-Steuerung (LG, Samsung, Sony, Roku,
 Fire TV / Android TV über ADB); bei anderen Playern (z. B. Apple TV) über die Fernsteuerung der Plex-/Jellyfin-App, solange sie offen ist.
 
+## TV-Statusvariablen (ab 2.6)
+
+Bei eingebauter TV-Steuerung (LG, Samsung, Sony, Roku, Fire TV / Android TV) legt die Option **„TV-Statusvariablen“** unter
+„Fernseher einschalten“ drei Variablen an – sie ersetzen ein eigenes TV-Modul (z. B. für Szenen „TV an → Licht dimmen“):
+
+- **TV ein** (Boolean, schaltbar – `RequestAction(ID, false)` schaltet aus), Abfrage alle 30 s (einstellbar). LG wie webOS: Zustand
+  „Active“, „Screen Off“ oder „Screen Saver“ = ein.
+- **TV-App** – App im Vordergrund mit Namen (Netflix, Live TV, HDMI 1 …; LG: App-Namen nach „Mit TV koppeln“), leer bei Startbildschirm oder TV aus.
+- **Meldung an TV** (nur LG) – geschriebener Text erscheint als Einblendung am Fernseher; ebenso `PLEXMT_ShowMessage(ID, 'Text')`.
+
 ## Infodurchsagen und Meldungszentrale
 
 - **Infodurchsagen:** Die Instanz hat die Durchsage-Schnittstelle `PLEXMT_GetAnnouncement` und wird unter
@@ -235,6 +245,8 @@ Skripte zum Einschalten bzw. App-Starten bekommen `$_IPS['ACTION']` (`PowerOn` /
 | `PLEXMT_Diagnose(int $id)` | Player-Diagnose ohne Token: Player am Server, Geräte des Plex-Kontos (provides, online, lokale Adresse), Steuerweg |
 | `PLEXMT_PairTV(int $id)` | LG webOS eingebaut: mit dem TV koppeln (am TV bestätigen) |
 | `PLEXMT_TestTV(int $id)` | LG webOS eingebaut: Verbindung prüfen, App im Vordergrund |
+| `PLEXMT_ShowMessage(int $id, string $Text)` | LG eingebaut: Einblendung am Fernseher (true = angezeigt) |
+| `PLEXMT_UpdateTV(int $id)` | TV-Statusvariablen sofort aktualisieren |
 | `PLEXMT_GetAnnouncement(int $id, string $Context)` | Durchsage-Schnittstelle v1 (JSON `{"version":1,"source",…,"items":[{"topic","text","severity","reason"}]}`) |
 
 ## Spenden
