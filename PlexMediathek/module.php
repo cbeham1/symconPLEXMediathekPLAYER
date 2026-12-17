@@ -2543,27 +2543,33 @@ class PlexMediathek extends IPSModuleStrict
         $end = $i['state'] === 'playing' ? sprintf($this->Translate('Ends at %s'), date('H:i', time() + $rest))
             : sprintf($this->Translate('%s left'), $this->MinutesText(intdiv($rest + 59, 60)));
 
-        $pw = 'clamp(110px,15vw,230px)';
+        // scales with the tile: font sizes use the smaller of width (vw) and height (vh) of the HTML box
+        $f = static fn(float $w, float $h, int $min, int $max) => 'clamp(' . $min . 'px,min(' . $w . 'vw,' . $h . 'vh),' . $max . 'px)';
+        $chipS = 'font-size:' . $f(1.25, 2.4, 12, 20) . ';padding:' . $f(.45, .9, 4, 9) . ' ' . $f(1, 1.9, 10, 18) . ';border-radius:999px;white-space:nowrap;font-weight:600;display:inline-flex;align-items:center;gap:6px';
+        $badge = static fn($t, $bg, $fg) => '<span style="' . $chipS . ';background:' . $bg . ';color:' . $fg . '">' . $t . '</span>';
+        $badges = ($i['source'] === 'Jellyfin' ? $badge('Jellyfin', '#2b2458', '#cecbf6') : $badge('Plex', '#3d2a06', '#fac775'))
+            . ($direct ? $badge('✓ ' . $esc($mode), '#173a2c', '#9fe1cb') : $badge('⚙ ' . $esc($mode), '#3d2a06', '#fac775'))
+            . $badge($stateText, '#ffffff1f', '#e6eef5');
         $img = $i['poster'] !== ''
-            ? '<img src="' . $i['poster'] . '" style="width:' . $pw . ';aspect-ratio:2/3;object-fit:cover;border-radius:12px;flex-shrink:0;box-shadow:0 8px 24px rgba(0,0,0,.55)">'
-            : '<div style="width:' . $pw . ';aspect-ratio:2/3;border-radius:12px;background:#2a3542;display:flex;align-items:center;justify-content:center;font-size:48px;flex-shrink:0">🎬</div>';
-        $bg = $i['art'] !== '' ? 'background-image:linear-gradient(90deg,rgba(13,17,22,.97) 0%,rgba(13,17,22,.88) 38%,rgba(13,17,22,.62) 100%),url(' . $i['art'] . ');background-size:cover;background-position:center;'
-            : 'background:linear-gradient(135deg,#1b2430,#121820);';
-
-        return '<div style="font-family:Segoe UI,Arial,sans-serif;color:#eef3f8;' . $bg . 'border-radius:14px;padding:clamp(12px,1.4vw,22px);box-sizing:border-box;min-height:100%">'
-            . '<div style="display:flex;gap:clamp(14px,1.6vw,26px);align-items:stretch">' . $img
-            . '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:clamp(6px,.7vw,11px)">'
+            ? '<img src="' . $i['poster'] . '" style="height:100%;max-height:100%;width:auto;max-width:36%;aspect-ratio:2/3;object-fit:cover;border-radius:' . $f(.9, 1.6, 8, 16) . ';flex:none;box-shadow:0 14px 40px rgba(0,0,0,.6)">'
+            : '';
+        $bg = $i['art'] !== '' ? 'background-image:linear-gradient(90deg,rgba(12,17,23,.96) 0%,rgba(12,17,23,.86) 40%,rgba(12,17,23,.55) 100%),linear-gradient(0deg,rgba(12,17,23,.9) 0%,rgba(12,17,23,0) 45%),url(' . $i['art'] . ');background-size:cover;background-position:center;'
+            : 'background:linear-gradient(135deg,#1b2430,#0c1117);';
+        $info = ($i['user'] !== '' ? '<span>👤 ' . $esc($i['user']) . '</span>' : '') . ($i['audio'] !== '' ? '<span>🔊 ' . $esc($i['audio']) . '</span>' : '')
+            . ($i['video'] !== '' ? '<span>🖥 ' . $esc($i['video']) . '</span>' : '');
+        $gap = $f(1.2, 2.2, 8, 22);
+        return '<div style="position:relative;height:100%;min-height:190px;box-sizing:border-box;border-radius:14px;overflow:hidden;font-family:Segoe UI,Arial,sans-serif;color:#eef3f8;' . $bg . '">'
+            . '<div style="position:absolute;inset:0;display:flex;gap:' . $f(2, 3.6, 14, 44) . ';align-items:stretch;padding:' . $f(1.8, 3.2, 12, 40) . ';box-sizing:border-box">' . $img
+            . '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:' . $gap . '">'
             . '<div style="display:flex;gap:8px;flex-wrap:wrap">' . $badges . '</div>'
-            . '<div style="font-size:clamp(22px,2.4vw,38px);font-weight:700;line-height:1.15;letter-spacing:-.01em">' . $esc($i['title']) . '</div>'
-            . ($i['sub'] !== '' ? '<div style="font-size:clamp(14px,1.2vw,18px);color:#d3dde6">' . $esc($i['sub']) . '</div>' : '')
-            . '<div style="font-size:clamp(13px,1.05vw,16px);color:#aebdcb">' . $esc(implode('  ·  ', $line2)) . '</div>'
-            . '<div style="display:flex;gap:18px;flex-wrap:wrap;font-size:clamp(13px,1.05vw,16px);color:#d3dde6">'
-            . ($i['user'] !== '' ? '<span>👤 ' . $esc($i['user']) . '</span>' : '') . ($i['audio'] !== '' ? '<span>🔊 ' . $esc($i['audio']) . '</span>' : '')
-            . ($i['video'] !== '' ? '<span>🖥 ' . $esc($i['video']) . '</span>' : '') . '</div>'
-            . ($summary !== '' ? '<div style="font-size:clamp(13px,1vw,15px);line-height:1.5;color:#c3ced8;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden">' . $esc($summary) . '</div>' : '')
-            . '<div style="margin-top:auto;padding-top:6px"><div style="height:10px;border-radius:5px;background:rgba(255,255,255,.14);overflow:hidden"><div style="width:' . $pct . '%;height:100%;border-radius:5px;background:linear-gradient(90deg,#e5a00d,#f7c75a)"></div></div>'
-            . '<div style="display:flex;justify-content:space-between;font-size:clamp(12px,.95vw,15px);color:#aebdcb;margin-top:6px"><span>' . $this->Clock($pos) . ' / ' . $this->Clock($dur) . '</span>'
-            . '<span style="color:#eef3f8;font-weight:600">' . $esc($end) . '</span></div></div>'
+            . '<div style="font-size:' . $f(4.2, 7.5, 22, 72) . ';font-weight:700;line-height:1.08;letter-spacing:-.015em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">' . $esc($i['title']) . '</div>'
+            . ($i['sub'] !== '' ? '<div style="font-size:' . $f(1.9, 3.4, 15, 32) . ';color:#e1e8ee;font-weight:600">' . $esc($i['sub']) . '</div>' : '')
+            . '<div style="font-size:' . $f(1.45, 2.6, 13, 24) . ';color:#c2ced9">' . $esc(implode('  ·  ', $line2)) . '</div>'
+            . ($info !== '' ? '<div style="display:flex;gap:' . $f(1.6, 2.8, 12, 30) . ';flex-wrap:wrap;font-size:' . $f(1.3, 2.3, 12, 21) . ';color:#d3dde6">' . $info . '</div>' : '')
+            . ($summary !== '' ? '<div style="font-size:' . $f(1.3, 2.4, 13, 21) . ';line-height:1.5;color:#c3ced8;flex:0 1 auto;min-height:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical">' . $esc($summary) . '</div>' : '')
+            . '<div style="margin-top:auto"><div style="height:' . $f(.9, 1.6, 8, 16) . ';border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden"><div style="width:' . $pct . '%;height:100%;border-radius:99px;background:linear-gradient(90deg,#e5a00d,#f7c75a)"></div></div>'
+            . '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:' . $f(.6, 1.1, 5, 12) . ';font-size:' . $f(1.4, 2.5, 13, 24) . ';color:#c2ced9"><span>' . $this->Clock($pos) . ' / ' . $this->Clock($dur) . '</span>'
+            . '<span style="color:#fff;font-weight:700;font-size:1.15em">' . $esc($end) . '</span></div></div>'
             . '</div></div></div>';
     }
 
@@ -2672,9 +2678,9 @@ class PlexMediathek extends IPSModuleStrict
         $sub = $z === 'err' ? $this->Translate('The media server does not answer.') : ($z === 'lock' ? $stateText . ' · ' . $this->Translate('details are protected by PIN')
             : sprintf($this->Translate('Nothing is playing on %s right now.'), $tvName));
         $css = '<style>.pmt{position:relative;height:100%;min-height:190px;border-radius:14px;overflow:hidden;color:#eef3f8;font-family:Segoe UI,Arial,sans-serif;box-sizing:border-box}'
-            . '.pmt *{box-sizing:border-box}.pmt-h{font-size:clamp(20px,3.6vw,54px);font-weight:700;line-height:1.15;letter-spacing:-.01em}'
-            . '.pmt-u{font-size:clamp(13px,1.7vw,24px);color:#b6c3cf}.pmt-cs{display:flex;gap:8px;flex-wrap:wrap}'
-            . '.pmt-chip{display:inline-flex;align-items:center;gap:8px;font-size:clamp(12px,1.25vw,18px);padding:clamp(4px,.5vw,8px) clamp(10px,1.1vw,16px);border-radius:999px;background:#ffffff14;border:1px solid #ffffff1f;color:#d3dde6;white-space:nowrap}'
+            . '.pmt *{box-sizing:border-box}.pmt-h{font-size:clamp(20px,min(3.6vw,6.5vh),60px);font-weight:700;line-height:1.15;letter-spacing:-.01em}'
+            . '.pmt-u{font-size:clamp(13px,min(1.7vw,3.1vh),26px);color:#b6c3cf}.pmt-cs{display:flex;gap:8px;flex-wrap:wrap}'
+            . '.pmt-chip{display:inline-flex;align-items:center;gap:8px;font-size:clamp(12px,min(1.25vw,2.3vh),20px);padding:clamp(4px,min(.5vw,.9vh),9px) clamp(10px,min(1.1vw,2vh),18px);border-radius:999px;background:#ffffff14;border:1px solid #ffffff1f;color:#d3dde6;white-space:nowrap}'
             . '.pmt-chip i{width:.6em;height:.6em;border-radius:50%;display:inline-block}'
             . '.pmt-film{position:absolute;left:0;right:0;bottom:0;height:16px;background:#05080bdd;background-image:repeating-linear-gradient(90deg,transparent 0 10px,#ffffff2a 10px 20px,transparent 20px 30px);background-size:30px 6px;background-repeat:repeat-x;background-position:0 5px}'
             . '@keyframes pmtkb{from{transform:scale(1) translate(0,0)}to{transform:scale(1.12) translate(-3%,-2%)}}@keyframes pmtbl{50%{opacity:.25}}</style>';
