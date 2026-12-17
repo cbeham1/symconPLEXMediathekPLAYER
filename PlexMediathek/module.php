@@ -3738,7 +3738,7 @@ class PlexMediathek extends IPSModuleStrict
     private function IdleData(int $style): array
     {
         $buf = json_decode($this->GetBuffer('Idle'), true);
-        if (is_array($buf) && ($buf['style'] ?? -1) === $style && ($buf['t'] ?? 0) > time() - 1800 && ($buf['v'] ?? 0) === 4) {
+        if (is_array($buf) && ($buf['style'] ?? -1) === $style && ($buf['t'] ?? 0) > time() - 1800 && ($buf['v'] ?? 0) === 5) {
             return $buf;
         }
         $this->UseServer(0);
@@ -3753,7 +3753,7 @@ class PlexMediathek extends IPSModuleStrict
             }
         }
         $week = time() - 7 * 86400;
-        $d = ['v' => 4, 't' => time(), 'style' => $style, 'new' => count(array_filter($all, static fn($x) => ($x['a'] ?? 0) > $week)), 'posters' => [], 'tip' => null];
+        $d = ['v' => 5, 't' => time(), 'style' => $style, 'new' => count(array_filter($all, static fn($x) => ($x['a'] ?? 0) > $week)), 'posters' => [], 'tip' => null];
         $d['total'] = count($all);
         if ($style === 0 || $style === 4) {
             usort($all, static fn($a, $b) => ($b['a'] ?? 0) <=> ($a['a'] ?? 0));
@@ -3761,7 +3761,9 @@ class PlexMediathek extends IPSModuleStrict
                 $img = $this->IdleImage((string)($x['th'] ?? ''), false);
                 if ($img !== '') {
                     $d['posters'][] = $img;
-                    $d['ptitles'][] = (string)($x['t'] ?? '') . (($x['y'] ?? 0) ? ' (' . $x['y'] . ')' : '');
+                    $d['ptitles'][] = (string)($x['t'] ?? '');
+                    $d['pmeta'][] = ['y' => (int)($x['y'] ?? 0), 'd' => (int)($x['d'] ?? 0), 's' => mb_substr((string)($x['s'] ?? ''), 0, 220),
+                        'show' => ($x['typ'] ?? '') === 'show', 'st' => (int)($x['st'] ?? 0)];
                 }
                 if (count($d['posters']) >= 5) {
                     break;
@@ -3963,7 +3965,8 @@ class PlexMediathek extends IPSModuleStrict
             $kf = $n > 1 ? '@keyframes pmtamb' . $n . '{0%{opacity:0}' . $in . '%{opacity:1}' . $hold . '%{opacity:1}' . round($hold + $in, 2) . '%{opacity:0}100%{opacity:0}}' : '';
             $layers = '';
             foreach ($sl as $i => $x) {
-                $anim = $n > 1 ? 'opacity:0;animation:pmtamb' . $n . ' ' . $total . 's linear ' . ($i * $per) . 's infinite' : 'opacity:1';
+                // first picture visible at once (negative delay skips the fade-in), the others follow
+                $anim = $n > 1 ? 'opacity:0;animation:pmtamb' . $n . ' ' . $total . 's linear ' . ($i === 0 ? -round($total * $in / 100, 1) : $i * $per) . 's infinite' : 'opacity:1';
                 $dots = '';
                 for ($k = 0; $k < $n; $k++) {
                     $dots .= '<i style="width:22px;height:4px;border-radius:2px;display:inline-block;background:' . ($k === $i ? '#f2b42a' : '#ffffff40') . '"></i>';
@@ -3971,7 +3974,7 @@ class PlexMediathek extends IPSModuleStrict
                 $meta = implode(' · ', array_filter([(string)($x['y'] ?: ''), $x['d'] ? $this->MinutesText((int)$x['d']) : '']));
                 $layers .= '<div style="position:absolute;inset:0;' . $anim . '">'
                     . '<div style="position:absolute;inset:-4%;background:url(\'' . $x['ar'] . '\') center/cover;animation:pmtkb 26s ease-in-out infinite alternate"></div>'
-                    . '<div style="position:absolute;inset:0;background:linear-gradient(0deg,#0b0f13f0 0%,#0b0f1300 55%),linear-gradient(90deg,#0b0f13cc,#0b0f1300 60%)"></div>'
+                    . '<div style="position:absolute;inset:0;background:linear-gradient(0deg,#0b0f13cc 0%,#0b0f1300 45%),linear-gradient(180deg,#0b0f1380 0%,#0b0f1300 25%)"></div>'
                     . '<div style="position:absolute;left:clamp(16px,4cqh,32px);bottom:clamp(16px,5cqh,34px);max-width:min(560px,62%);padding:clamp(14px,3.4cqh,24px);border-radius:20px;background:#ffffff14;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid #ffffff26">'
                     . '<div style="color:#f2b42a;font-weight:700;letter-spacing:.12em;font-size:clamp(10px,1.9cqh,13px)">' . $esc(mb_strtoupper($this->Translate('New in the library'))) . ' · ' . ($i + 1) . ' / ' . $n . '</div>'
                     . '<div style="margin:6px 0;font-size:clamp(20px,7cqh,46px);font-weight:700;line-height:1.05">' . $esc($x['t']) . '</div>'
@@ -4041,29 +4044,32 @@ class PlexMediathek extends IPSModuleStrict
         if ($z === 'lock') {
             $right = '<div style="flex:none;width:40%;display:flex;align-items:center;justify-content:center;font-size:64px;opacity:.85">🔒</div>';
         } elseif (($d['posters'] ?? []) !== []) {
-            // cover flow: newest poster large in the middle, the others turned in 3D to the sides, with reflection
-            $pos = [2, 1, 3, 0, 4];                       // newest in the middle, then alternating
-            $tf = ['translateZ(-170px) rotateY(40deg) scale(.8)', 'translateZ(-80px) rotateY(30deg) scale(.9)', 'translateZ(40px)',
-                'translateZ(-80px) rotateY(-30deg) scale(.9)', 'translateZ(-170px) rotateY(-40deg) scale(.8)'];
-            $zi = [1, 2, 5, 2, 1];
-            $slots = array_fill(0, 5, '');
-            foreach (array_slice($d['posters'], 0, 5) as $i => $img) {
-                $k = $pos[$i];
-                $slots[$k] = '<img src="' . $img . '" style="flex:none;width:min(64cqh,34cqw);aspect-ratio:2/3;object-fit:cover;border-radius:clamp(6px,.9vw,14px);'
-                    . 'margin:0 calc(min(64cqh,34cqw) * -0.2);box-shadow:0 18px 40px #000d;transform:' . $tf[$k] . ';position:relative;z-index:' . $zi[$k] . ';'
-                    . '-webkit-box-reflect:below 3px linear-gradient(transparent 72%,rgba(255,255,255,.16))">';
+            // newest title as feature (poster + text), below a clean row of the next four posters with titles
+            $p = $d['posters'];
+            $t = $d['ptitles'] ?? [];
+            $m0 = $d['pmeta'][0] ?? ['y' => 0, 'd' => 0, 's' => '', 'show' => false, 'st' => 0];
+            $meta = implode(' · ', array_filter([$m0['y'] ?: '', $m0['show'] ? ($m0['st'] ? $m0['st'] . ' ' . $this->Translate($m0['st'] == 1 ? 'season' : 'seasons') : '')
+                : ($m0['d'] ? $this->MinutesText((int)$m0['d']) : '')]));
+            $row = '';
+            foreach (array_slice($p, 1, 4) as $i => $img) {
+                $row .= '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px"><img src="' . $img . '" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;box-shadow:0 8px 22px #000a">'
+                    . '<div style="font-size:clamp(11px,2.3cqh,15px);color:#c7d2db;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' . $esc($t[$i + 1] ?? '') . '</div></div>';
             }
-            $title = (string)($d['ptitles'][0] ?? '');
-            $right = '<div style="flex:none;width:54%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2vh,24px)">'
-                . '<div style="position:relative;z-index:10;color:#e5a00d;font-weight:700;letter-spacing:.14em;font-size:clamp(11px,1.1vw,16px);text-shadow:0 2px 8px #000">' . $esc(mb_strtoupper($this->Translate('New in the library'))) . '</div>'
-                . '<div style="container-type:size;height:66%;width:100%;display:flex;justify-content:center;align-items:center;perspective:1100px">' . implode('', $slots) . '</div>'
-                . ($title !== '' ? '<div style="position:relative;z-index:10;margin-top:clamp(14px,4vh,48px);font-size:clamp(13px,1.4vw,22px);font-weight:600;color:#eef3f8;text-shadow:0 2px 10px #000;text-align:center;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' . $esc($title) . '</div>' : '')
+            $right = '<div style="flex:none;width:56%;height:100%;display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,3cqh,22px);min-width:0">'
+                . '<div style="color:#e5a00d;font-weight:700;letter-spacing:.14em;font-size:clamp(11px,2cqh,14px)">' . $esc(mb_strtoupper($this->Translate('New in the library'))) . '</div>'
+                . '<div style="display:flex;gap:clamp(12px,3cqh,24px);align-items:flex-end;min-height:0">'
+                . '<img src="' . $p[0] . '" style="height:clamp(120px,46cqh,320px);aspect-ratio:2/3;object-fit:cover;border-radius:14px;box-shadow:0 16px 40px #000c;flex:none">'
+                . '<div style="min-width:0;padding-bottom:4px"><div style="font-size:clamp(18px,6cqh,40px);font-weight:700;line-height:1.1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' . $esc($t[0] ?? '') . '</div>'
+                . ($meta !== '' ? '<div style="color:#c7d2db;font-size:clamp(12px,2.6cqh,17px);margin-top:6px">' . $esc($meta) . '</div>' : '')
+                . ($m0['s'] !== '' ? '<div style="color:#aebdcb;font-size:clamp(11px,2.4cqh,15px);line-height:1.45;margin-top:8px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">' . $esc($m0['s']) . '</div>' : '')
+                . '</div></div>'
+                . ($row !== '' ? '<div style="display:flex;gap:clamp(8px,2cqh,16px);max-width:min(100%,72cqh)">' . $row . '</div>' : '')
                 . '</div>';
         }
         $glow = ($z === 'idle' && ($d['posters'] ?? []) !== []) ? '<div style="position:absolute;inset:-10%;background:url(\'' . $d['posters'][0] . '\') center/cover;filter:blur(48px) saturate(1.3);opacity:.32"></div>' : '';
         return $css . '<div class="pmt" style="background:radial-gradient(circle at 82% 18%,#e5a00d40,transparent 45%),radial-gradient(circle at 8% 95%,#00a4dc2e,transparent 50%),linear-gradient(135deg,#161e28,#0c1117)">' . $glow
             . '<div style="position:absolute;inset:0;background:linear-gradient(90deg,#0c1117e6 0%,#0c111799 45%,#0c111740 100%)"></div>'
-            . '<div style="position:absolute;inset:0;display:flex;gap:clamp(16px,3vw,48px);align-items:center;padding:clamp(16px,3vw,56px) clamp(16px,3vw,56px) clamp(24px,3.4vw,60px)"><div style="flex:1;min-width:0">' . $text . '</div>' . $right . '</div><div class="pmt-film"></div></div>';
+            . '<div style="position:absolute;inset:0;container-type:size;display:flex;gap:clamp(16px,4cqh,48px);align-items:center;padding:clamp(16px,5cqh,48px)"><div style="flex:1;min-width:0">' . $text . '</div>' . $right . '</div></div>';
     }
 
     /** Plex session on the selected player as display data (null = none). */
