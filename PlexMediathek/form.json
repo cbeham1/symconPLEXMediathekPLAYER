@@ -623,10 +623,37 @@
                     "caption": "Remote control tile"
                 },
                 {
+                    "type": "Select",
+                    "name": "RemoteStyle",
+                    "caption": "Design (switchable in the tile with the gear)",
+                    "options": [
+                        {
+                            "caption": "Touch surface",
+                            "value": 0
+                        },
+                        {
+                            "caption": "Stick remote",
+                            "value": 1
+                        },
+                        {
+                            "caption": "Tile grid",
+                            "value": 2
+                        },
+                        {
+                            "caption": "Library style",
+                            "value": 3
+                        }
+                    ]
+                },
+                {
                     "type": "ValidationTextBox",
                     "name": "RemoteApps",
                     "caption": "Own app buttons (empty = Netflix, Prime Video, YouTube, Disney+; else „Name=App-ID“ separated by ;)",
                     "width": "600px"
+                },
+                {
+                    "type": "Label",
+                    "caption": "LG webOS (built in): pair once more with „Pair with TV“ so that volume, channels, inputs and the arrow keys are allowed."
                 }
             ]
         },

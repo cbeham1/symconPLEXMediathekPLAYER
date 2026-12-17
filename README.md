@@ -190,7 +190,7 @@ ADB is implemented in PHP inside the module – no additional program needed.
 
 ## Remote control (from 2.2)
 
-Switch on **Remote control tile** under **Remote control** → HTML box variable “Remote control” (own tile). Power with status,
+Switch on **Remote control tile** under **Remote control** → HTML box variable “Remote control” (own tile). **Four designs** – touch surface (swipe = arrows, tap = OK), stick remote, tile grid, library style (with the title playing) – default in the instance, switchable in the tile with the **gear** (kept per device). LG built in: pair once more. Power with status,
 input selection (LG, Sony, Roku), D-pad with OK, volume and channel (hold = repeat), back/home/mute/menu, rewind/play/pause/stop/fast
 forward and app buttons (Plex or Jellyfin first, then Netflix, Prime Video, YouTube, Disney+ – own list as `Name=App-ID; …`). Uses the
 built-in TV control (LG, Samsung, Sony, Roku, Fire TV / Android TV via ADB); with other players (e.g. Apple TV) the remote of the

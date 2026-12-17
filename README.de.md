@@ -205,7 +205,7 @@ ADB ist im Modul in PHP umgesetzt – kein zusätzliches Programm nötig.
 ## Fernbedienung (ab 2.2)
 
 Unter **Fernbedienung** die **Kachel Fernbedienung** einschalten → HTML-Box-Variable „Fernbedienung“ (eigene Kachel).
-Ein/Aus mit Statuspunkt, Eingangsauswahl (LG, Sony, Roku), Steuerkreuz mit OK, Lautstärke und Kanal (gedrückt halten = wiederholen),
+**Vier Designs** – Touchfläche (wischen = Pfeile, tippen = OK), Stabfernbedienung, Kachelraster, Mediathek-Stil (mit laufendem Titel) –, Standard in der Instanz, in der Kachel über das **Zahnrad** umschaltbar (je Gerät gemerkt). LG eingebaut: einmal neu koppeln. Ein/Aus mit Status, Eingangsauswahl (LG, Sony, Roku), Steuerkreuz mit OK, Lautstärke und Kanal (gedrückt halten = wiederholen),
 Zurück/Home/Ton aus/Menü, Zurückspulen/Play/Pause/Stopp/Vorspulen und App-Knöpfe (Plex bzw. Jellyfin zuerst, dann Netflix, Prime Video,
 YouTube, Disney+ – eigene Liste als `Name=App-ID; …`). Gesteuert wird über die eingebaute TV-Steuerung (LG, Samsung, Sony, Roku,
 Fire TV / Android TV über ADB); bei anderen Playern (z. B. Apple TV) über die Fernsteuerung der Plex-/Jellyfin-App, solange sie offen ist.

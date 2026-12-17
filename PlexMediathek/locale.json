@@ -385,7 +385,18 @@
             "Menu": "Menü",
             "Rewind": "Zurückspulen",
             "Fast forward": "Vorspulen",
-            "Apps": "Apps"
+            "Apps": "Apps",
+            "Design (switchable in the tile with the gear)": "Design (in der Kachel über das Zahnrad umschaltbar)",
+            "Touch surface": "Touchfläche",
+            "Stick remote": "Stabfernbedienung",
+            "Tile grid": "Kachelraster",
+            "Library style": "Mediathek-Stil",
+            "swipe = arrows · tap = OK": "wischen = Pfeile · tippen = OK",
+            "not received": "nicht angekommen",
+            "Louder": "Lauter",
+            "Quieter": "Leiser",
+            "Design": "Design",
+            "LG webOS (built in): pair once more with „Pair with TV“ so that volume, channels, inputs and the arrow keys are allowed.": "LG webOS (eingebaut): einmal neu „Mit TV koppeln“, damit Lautstärke, Kanäle, Eingänge und Pfeiltasten erlaubt sind."
         }
     }
 }

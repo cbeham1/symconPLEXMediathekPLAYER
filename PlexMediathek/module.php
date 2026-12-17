@@ -17,6 +17,12 @@ class PlexMediathek extends IPSModuleStrict
     private const LIST_KEEP_AGE = 604800;  // s, a full list is kept this long if the server answers empty
     private const SECTIONS_MAX_AGE = 3600; // s
     private const WEBOS_DEVICE = '{4E7979D8-52BE-43A9-9B4D-BDD8702D67ED}'; // LG WebOS module (optional, only for taking over the pairing)
+    // 2.2: extended rights for the remote control (volume, channels, inputs, keys) – only used after a new pairing
+    private const LG_PERMISSIONS_EXT = ['LAUNCH', 'LAUNCH_WEBAPP', 'APP_TO_APP', 'CLOSE', 'READ_APP_STATUS', 'READ_RUNNING_APPS', 'READ_POWER_STATE',
+        'CONTROL_POWER', 'CONTROL_INPUT_MEDIA_PLAYBACK', 'READ_NETWORK_STATE', 'WRITE_NOTIFICATION_TOAST', 'CONTROL_AUDIO', 'CONTROL_DISPLAY',
+        'CONTROL_INPUT_JOYSTICK', 'CONTROL_INPUT_TV', 'CONTROL_MOUSE_AND_KEYBOARD', 'CONTROL_TV_SCREEN', 'READ_INPUT_DEVICE_LIST',
+        'READ_CURRENT_CHANNEL', 'READ_TV_CHANNEL_LIST', 'READ_INSTALLED_APPS', 'READ_COUNTRY_INFO', 'READ_LGE_SDX', 'READ_NOTIFICATIONS', 'SEARCH',
+        'WRITE_SETTINGS', 'READ_SETTINGS', 'READ_TV_CURRENT_TIME', 'READ_UPDATE_INFO', 'UPDATE_FROM_REMOTE_APP', 'READ_LGE_TV_INPUT_EVENTS'];
     private const LG_PERMISSIONS = ['LAUNCH', 'LAUNCH_WEBAPP', 'APP_TO_APP', 'CLOSE', 'READ_APP_STATUS', 'READ_RUNNING_APPS',
         'READ_POWER_STATE', 'CONTROL_POWER', 'CONTROL_INPUT_MEDIA_PLAYBACK', 'READ_NETWORK_STATE', 'WRITE_NOTIFICATION_TOAST'];
     private const MESSAGE_LIST ='{FC797F57-A6D7-4515-A937-4C2678FB9B57}'; // Meldungszentrale Visu – Message List
@@ -88,7 +94,9 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterAttributeString('KidsNotified', '');
         $this->RegisterAttributeString('AdbKey', '');
         $this->RegisterPropertyBoolean('RemoteTile', false);          // 2.2: remote control as HTML box variable
-        $this->RegisterPropertyString('RemoteApps', '');              // own app buttons „Name=ID“ per line             // "Now playing" when idle: 0 new titles, 1 movie tip, 2 cinema curtain, 3 quiet TV
+        $this->RegisterPropertyString('RemoteApps', '');              // own app buttons „Name=ID“ per line
+        $this->RegisterPropertyInteger('RemoteStyle', 0);             // default design: 0 touch surface, 1 stick, 2 tiles, 3 library style
+        $this->RegisterAttributeBoolean('LGPermExt', false);             // "Now playing" when idle: 0 new titles, 1 movie tip, 2 cinema curtain, 3 quiet TV
         $this->RegisterPropertyInteger('ListTimeout', 20);          // s, loading a whole library (large libraries are slow)
         $this->RegisterPropertyInteger('CoverHour', 4);
         $this->RegisterPropertyBoolean('HTMLBox', false);
@@ -453,6 +461,9 @@ class PlexMediathek extends IPSModuleStrict
                 }
                 $ok = $this->LGRegister($s, 60);
                 fclose($s);
+                if ($ok) {
+                    $this->WriteAttributeBoolean('LGPermExt', true);   // paired with the rights of the remote control
+                }
                 break;
             case 6:
                 $s = $this->SamsungConnect(60);
@@ -967,6 +978,13 @@ class PlexMediathek extends IPSModuleStrict
                 return;
             case 'inputs':
                 echo json_encode($this->RemoteInputs(), JSON_UNESCAPED_UNICODE);
+                return;
+            case 'rstatus':
+                $np = $this->NowBanner();
+                if (is_array($np)) {
+                    $np['s'] = $this->alt ? 1 : 0;
+                }
+                echo json_encode(['tv' => $this->RemotePower(), 'np' => $np], JSON_UNESCAPED_UNICODE);
                 return;
             case 'input':
                 echo json_encode(['ok' => $this->RemoteInput((string)($_GET['i'] ?? ''))]);
@@ -2265,17 +2283,55 @@ class PlexMediathek extends IPSModuleStrict
         return $c === 200;
     }
 
+    /** Power state for the remote (built-in control asks the device, cached 10 s); null = unknown. */
+    private function RemotePower(): ?bool
+    {
+        $c = json_decode($this->GetBuffer('RemotePower'), true);
+        if (is_array($c) && ($c['t'] ?? 0) > time() - 10) {
+            return $c['p'];
+        }
+        $host = $this->TVHost();
+        switch ($this->ReadPropertyInteger('PowerMode')) {
+            case 5:
+                $s = $this->LGConnect(2);
+                $p = $s !== null;
+                if ($s !== null) {
+                    fclose($s);
+                }
+                break;
+            case 6:
+                [$code, $b] = $this->Http('GET', 'http://' . $host . ':8001/api/v2/', '', [], 2);
+                $p = $code === 200 && (json_decode($b, true)['device']['PowerState'] ?? 'on') === 'on';
+                break;
+            case 7:
+                $p = (($this->Sony('system', 'getPowerStatus')[0]['status'] ?? '') === 'active');
+                break;
+            case 8:
+                [$code, $b] = $this->Http('GET', 'http://' . $host . ':8060/query/device-info', '', [], 2);
+                $p = $code === 200 && str_contains($b, '<power-mode>PowerOn');
+                break;
+            case 9:
+                $p = $this->AdbAwake();
+                break;
+            default:
+                $p = $this->PowerState();
+        }
+        $this->SetBuffer('RemotePower', (string)json_encode(['t' => time(), 'p' => $p]));
+        return $p;
+    }
+
     /** Remote control page (hook ?a=remote). */
     private function RemotePage(): string
     {
-        $words = ['Power', 'Input', 'Volume', 'Channel', 'Back', 'Home', 'Mute', 'Menu', 'Info', 'Rewind', 'Play', 'Pause', 'Stop', 'Fast forward', 'on', 'off', 'Apps'];
+        $words = ['Power', 'Input', 'Volume', 'Channel', 'Back', 'Home', 'Mute', 'Menu', 'Info', 'Rewind', 'Play', 'Pause', 'Stop', 'Fast forward', 'on', 'off', 'Apps',
+            'Touch surface', 'Stick remote', 'Tile grid', 'Library style', 'swipe = arrows · tap = OK', 'not received', 'Louder', 'Quieter', 'Nothing playing', 'Design'];
         $l = [];
         foreach ($words as $w) {
             $l[$w] = $this->Translate($w);
         }
         $mode = $this->ReadPropertyInteger('PowerMode');
         $cfg = json_encode(['hook' => $this->HookPath(), 'name' => $this->PlayerName(), 'apps' => $this->RemoteApps(),
-            'inputs' => in_array($mode, [5, 7, 8], true), 'cs' => $this->ReadPropertyInteger('ColorScheme'), 'l' => $l], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
+            'inputs' => in_array($mode, [5, 7, 8], true), 'cs' => $this->ReadPropertyInteger('ColorScheme'), 'style' => $this->ReadPropertyInteger('RemoteStyle'), 'l' => $l], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
         return str_replace('/*RCFG*/', 'var RC=' . $cfg . ';', (string)file_get_contents(__DIR__ . '/remote.html'));
     }
 
@@ -2585,7 +2641,8 @@ class PlexMediathek extends IPSModuleStrict
             return false;
         }
         $payload = ['forcePairing' => false, 'pairingType' => 'PROMPT',
-            'manifest' => ['manifestVersion' => 1, 'appVersion' => '1.0', 'permissions' => self::LG_PERMISSIONS]];
+            'manifest' => ['manifestVersion' => 1, 'appVersion' => '1.0',
+                'permissions' => ($promptSeconds > 0 || $this->ReadAttributeBoolean('LGPermExt')) ? self::LG_PERMISSIONS_EXT : self::LG_PERMISSIONS]];
         if ($key !== '') {
             $payload['client-key'] = $key;
         }
