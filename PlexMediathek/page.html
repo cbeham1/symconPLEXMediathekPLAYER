@@ -260,13 +260,20 @@ function hoehe(){var r=document.getElementById('ras'),top=document.querySelector
 function messen(){var r=document.getElementById('ras'),cs=getComputedStyle(r),h=hoehe();
  document.getElementById('wrap').style.height=h+'px';r.style.height=h+'px';
  if(VW=='li'){var z=r.querySelector('.li-z');var zh=z?z.offsetHeight:96;PER=Math.max(1,Math.floor((h-12)/zh));return}
- var cols=cs.gridTemplateColumns.split(' ').filter(Boolean).length||1,k=r.querySelector('.k'),gap=parseFloat(cs.rowGap)||12,pad=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);
- var kh=k?k.offsetHeight:200;PER=cols*Math.max(1,Math.floor((h-pad+gap)/(kh+gap)))}
+ r.style.gridTemplateColumns='';r.style.justifyContent='';cs=getComputedStyle(r);
+ var k=r.querySelector('.k'),gap=parseFloat(cs.rowGap)||12,pad=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);
+ var kh=k?k.offsetHeight:200,rf=(h-pad+gap)/(kh+gap),rows=Math.max(1,Math.floor(rf));
+ // more than a third of a row would stay empty: shrink the covers a little so one more row fits exactly
+ if(k&&rf-rows>0.33){var im=k.querySelector('img'),ih=im?im.offsetHeight:kh*0.8,txt=kh-ih;rows++;
+  var nih=(h-pad-gap*(rows-1))/rows-txt-2,w=Math.floor(nih/1.5);
+  if(w>=60){r.style.gridTemplateColumns='repeat(auto-fill,'+w+'px)';r.style.justifyContent='space-between';cs=getComputedStyle(r);
+   k=r.querySelector('.k');kh=k.offsetHeight;rows=Math.max(1,Math.floor((h-pad+gap)/(kh+gap)))}else rows--}
+ var cols=cs.gridTemplateColumns.split(' ').filter(Boolean).length||1;PER=cols*rows}
 function malen(dx){var r=document.getElementById('ras'),b=document.body,l=LISTE;
  r.className='raster v-'+VW;b.classList.toggle('bl',blatt());b.classList.toggle('abcan',blatt()&&NAV==2&&document.getElementById('sort').value=='t');
  if(!l.length){r.innerHTML='<div class="leer">'+e(T('No titles'))+'</div>';document.getElementById('seiten').innerHTML='';return}
- if(VW=='r'){r.innerHTML=regal(l);document.getElementById('wrap').style.height='';r.style.height='';return}
- if(!blatt()){r.innerHTML=stueck(l);document.getElementById('wrap').style.height='';r.style.height='';return}
+ if(VW=='r'){r.style.gridTemplateColumns='';r.style.justifyContent='';r.innerHTML=regal(l);document.getElementById('wrap').style.height='';r.style.height='';return}
+ if(!blatt()){r.style.gridTemplateColumns='';r.style.justifyContent='';r.innerHTML=stueck(l);document.getElementById('wrap').style.height='';r.style.height='';return}
  r.innerHTML=stueck(l.slice(0,VW=='li'?1:Math.min(l.length,40)));messen();
  var n=Math.max(1,Math.ceil(l.length/PER));if(PG>=n)PG=n-1;if(PG<0)PG=0;
  r.innerHTML=stueck(l.slice(PG*PER,PG*PER+PER));
