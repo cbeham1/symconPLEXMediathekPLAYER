@@ -2522,17 +2522,31 @@ class PlexMediathek extends IPSModuleStrict
     private function NowPlayingHtml(): string
     {
         $esc = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        // images as hook URLs (small HTML, browser caches the pictures); data URIs only for an extra Jellyfin server without hook
+        $srv = 0;
         $mc = $this->JF() ? null : $this->PlexJson('/status/sessions');
-        $i = $mc !== null ? $this->NowPlayingPlex($mc) : null;
+        $i = $mc !== null ? $this->NowPlayingPlex($mc, false) : null;
         if ($i === null) {
-            $i = $this->NowPlayingJellyfin();
+            $i = $this->NowPlayingJellyfin(false);
+            if ($i !== null && empty($i['locked']) && ($i['th'] ?? '') === '') {
+                $i = $this->NowPlayingJellyfin(true) ?? $i;
+            }
         }
         if ($i === null && $this->AltOn()) {
             // second media server (Plex | Jellyfin switch)
             $this->UseServer(1);
             $m2 = $this->JF() ? null : $this->PlexJson('/status/sessions');
-            $i = $this->JF() ? $this->NowPlayingJellyfin() : ($m2 !== null ? $this->NowPlayingPlex($m2) : null);
+            $i = $this->JF() ? $this->NowPlayingJellyfin(false) : ($m2 !== null ? $this->NowPlayingPlex($m2, false) : null);
             $this->UseServer(0);
+            $srv = 1;
+        }
+        if ($i !== null && empty($i['locked'])) {
+            if (($i['th'] ?? '') !== '') {
+                $i['poster'] = $this->ImgUrl($i['th'], false, $srv);
+            }
+            if (($i['ar'] ?? '') !== '') {
+                $i['art'] = $this->ImgUrl($i['ar'], true, $srv);
+            }
         }
         if ($i === null) {
             return $this->IdleHtml($mc === null && $this->JF() === false ? 'err' : 'idle', '');
@@ -2568,7 +2582,7 @@ class PlexMediathek extends IPSModuleStrict
         $img = $i['poster'] !== ''
             ? '<img src="' . $i['poster'] . '" style="height:100%;max-height:100%;width:auto;max-width:36%;aspect-ratio:2/3;object-fit:cover;border-radius:' . $f(.9, 1.6, 8, 16) . ';flex:none;box-shadow:0 14px 40px rgba(0,0,0,.6)">'
             : '';
-        $bg = $i['art'] !== '' ? 'background-image:linear-gradient(90deg,rgba(12,17,23,.96) 0%,rgba(12,17,23,.86) 40%,rgba(12,17,23,.55) 100%),linear-gradient(0deg,rgba(12,17,23,.9) 0%,rgba(12,17,23,0) 45%),url(' . $i['art'] . ');background-size:cover;background-position:center;'
+        $bg = $i['art'] !== '' ? 'background-image:linear-gradient(90deg,rgba(12,17,23,.96) 0%,rgba(12,17,23,.86) 40%,rgba(12,17,23,.55) 100%),linear-gradient(0deg,rgba(12,17,23,.9) 0%,rgba(12,17,23,0) 45%),url(\'' . $i['art'] . '\');background-size:cover;background-position:center;'
             : 'background:linear-gradient(135deg,#1b2430,#0c1117);';
         $info = ($i['user'] !== '' ? '<span>👤 ' . $esc($i['user']) . '</span>' : '') . ($i['audio'] !== '' ? '<span>🔊 ' . $esc($i['audio']) . '</span>' : '')
             . ($i['video'] !== '' ? '<span>🖥 ' . $esc($i['video']) . '</span>' : '');
@@ -3064,7 +3078,7 @@ class PlexMediathek extends IPSModuleStrict
     private function IdleData(int $style): array
     {
         $buf = json_decode($this->GetBuffer('Idle'), true);
-        if (is_array($buf) && ($buf['style'] ?? -1) === $style && ($buf['t'] ?? 0) > time() - 1800) {
+        if (is_array($buf) && ($buf['style'] ?? -1) === $style && ($buf['t'] ?? 0) > time() - 1800 && ($buf['v'] ?? 0) === 2) {
             return $buf;
         }
         $this->UseServer(0);
@@ -3079,7 +3093,7 @@ class PlexMediathek extends IPSModuleStrict
             }
         }
         $week = time() - 7 * 86400;
-        $d = ['t' => time(), 'style' => $style, 'new' => count(array_filter($all, static fn($x) => ($x['a'] ?? 0) > $week)), 'posters' => [], 'tip' => null];
+        $d = ['v' => 2, 't' => time(), 'style' => $style, 'new' => count(array_filter($all, static fn($x) => ($x['a'] ?? 0) > $week)), 'posters' => [], 'tip' => null];
         if ($style === 0) {
             usort($all, static fn($a, $b) => ($b['a'] ?? 0) <=> ($a['a'] ?? 0));
             foreach ($all as $x) {
@@ -3112,13 +3126,17 @@ class PlexMediathek extends IPSModuleStrict
         return $d;
     }
 
-    /** Poster / background of a library entry as data URI (Plex path or jf/<id>/…). */
+    /** Poster / background of a library entry as hook URL (Plex path or jf/<id>/…), '' if the image cannot be loaded. */
     private function IdleImage(string $path, bool $background): string
     {
-        if (preg_match('#^jf/([0-9a-f]{32})/#', $path, $m)) {
-            return $this->JellyfinImage(rtrim($this->P('ServerURL'), '/'), trim($this->P('Token')), $m[1], $background);
-        }
-        return $this->ImageData($path, $background);
+        // no data URIs: the HTML box would be sent again with every change (traffic via Symcon Connect)
+        return $this->Cover($path, $background) !== '' ? $this->ImgUrl($path, $background, 0) : '';
+    }
+
+    /** URL of an image via the hook of this instance (cached on disk, immutable for the browser). */
+    private function ImgUrl(string $path, bool $large, int $server): string
+    {
+        return htmlspecialchars($this->HookPath() . '?' . ($server === 1 ? 's=1&' : '') . 'a=img&p=' . rawurlencode($path) . ($large ? '&g=1' : ''), ENT_QUOTES);
     }
 
     /** "Now playing" tile when nothing plays ('idle'), the server is not reachable ('err') or a protected title plays ('lock'). */
@@ -3174,7 +3192,7 @@ class PlexMediathek extends IPSModuleStrict
                 $meta[] = '<span class="pmt-chip" style="background:' . ($f <= 0 ? '#e6e6e6' : ($f <= 6 ? '#ffd200' : ($f <= 12 ? '#36b24a' : ($f <= 16 ? '#2f8ee0' : '#e5413a')))) . ';color:#111;border:0;font-weight:700">FSK ' . $f . '</span>';
             }
             return $css . '<div class="pmt" style="background:#0c1117">'
-                . '<div style="position:absolute;inset:-6%;background:url(' . $t['art'] . ') center/cover;animation:pmtkb 24s ease-in-out infinite alternate"></div>'
+                . '<div style="position:absolute;inset:-6%;background:url(\'' . $t['art'] . '\') center/cover;animation:pmtkb 24s ease-in-out infinite alternate"></div>'
                 . '<div style="position:absolute;inset:0;background:linear-gradient(90deg,#0c1117f5 0%,#0c1117cc 42%,#0c111740 100%),linear-gradient(0deg,#0c1117 0%,#0c111700 55%)"></div>'
                 . '<div style="position:absolute;top:clamp(12px,1.4vw,20px);left:clamp(14px,1.6vw,26px);right:clamp(14px,1.6vw,26px);display:flex;justify-content:space-between;align-items:center;gap:10px">' . $logo . '<div class="pmt-cs">' . $chips . '</div></div>'
                 . '<div style="position:absolute;inset:0;' . $pad . ';display:flex;flex-direction:column;justify-content:flex-end;gap:8px;max-width:64%">'
@@ -3222,7 +3240,7 @@ class PlexMediathek extends IPSModuleStrict
                 . '<div style="color:#e5a00d;font-weight:700;letter-spacing:.14em;font-size:clamp(11px,1.1vw,16px)">' . $esc(mb_strtoupper($this->Translate('New in the library'))) . '</div>'
                 . '<div style="height:66%;width:100%;display:flex;justify-content:center;align-items:center">' . $fan . '</div></div>';
         }
-        $glow = ($z === 'idle' && ($d['posters'] ?? []) !== []) ? '<div style="position:absolute;inset:-10%;background:url(' . $d['posters'][0] . ') center/cover;filter:blur(48px) saturate(1.3);opacity:.32"></div>' : '';
+        $glow = ($z === 'idle' && ($d['posters'] ?? []) !== []) ? '<div style="position:absolute;inset:-10%;background:url(\'' . $d['posters'][0] . '\') center/cover;filter:blur(48px) saturate(1.3);opacity:.32"></div>' : '';
         return $css . '<div class="pmt" style="background:radial-gradient(circle at 82% 18%,#e5a00d40,transparent 45%),radial-gradient(circle at 8% 95%,#00a4dc2e,transparent 50%),linear-gradient(135deg,#161e28,#0c1117)">' . $glow
             . '<div style="position:absolute;inset:0;background:linear-gradient(90deg,#0c1117e6 0%,#0c111799 45%,#0c111740 100%)"></div>'
             . '<div style="position:absolute;inset:0;display:flex;gap:clamp(16px,3vw,48px);align-items:center;padding:clamp(16px,3vw,56px) clamp(16px,3vw,56px) clamp(24px,3.4vw,60px)"><div style="flex:1;min-width:0">' . $text . '</div>' . $right . '</div><div class="pmt-film"></div></div>';
