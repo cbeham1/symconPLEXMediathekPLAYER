@@ -1079,6 +1079,8 @@ class PlexMediathek extends IPSModuleStrict
 
     /** true while a request is handled for the second media server */
     private bool $alt = false;
+    /** 2.6.1: banner of the library page shows protected titles when the page sent a valid PIN token. */
+    private bool $showLocked = false;
 
     /** Second media server configured (always of the other type than the main server). */
     private function AltOn(): bool
@@ -3919,12 +3921,14 @@ class PlexMediathek extends IPSModuleStrict
     /** Title playing on the selected player for the banner of the library page (null = nothing). */
     private function NowBanner(): ?array
     {
+        $this->showLocked = $this->Unlocked();
         if ($this->JF()) {
             $i = $this->NowPlayingJellyfin(false);
         } else {
             $mc = $this->PlexJson('/status/sessions');
             $i = $mc !== null ? $this->NowPlayingPlex($mc, false) : null;
         }
+        $this->showLocked = false;
         if ($i === null) {
             return null;
         }
@@ -4338,7 +4342,7 @@ class PlexMediathek extends IPSModuleStrict
             return null;
         }
         $state = (string)($m['Player']['state'] ?? '');
-        if ($this->Locked((string)($m['librarySectionID'] ?? ''))) {
+        if (!$this->showLocked && $this->Locked((string)($m['librarySectionID'] ?? ''))) {
             return ['locked' => true, 'state' => $state];
         }
         $episode = ($m['type'] ?? '') === 'episode';
@@ -4403,7 +4407,7 @@ class PlexMediathek extends IPSModuleStrict
             return null;
         }
         $it = $s['NowPlayingItem'];
-        if ($main && $this->Locked($this->JfLibrary((string)($it['Id'] ?? '')))) {
+        if ($main && !$this->showLocked && $this->Locked($this->JfLibrary((string)($it['Id'] ?? '')))) {
             return ['locked' => true, 'state' => !empty($s['PlayState']['IsPaused']) ? 'paused' : 'playing'];
         }
         $ps = $s['PlayState'] ?? [];
