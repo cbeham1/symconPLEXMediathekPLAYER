@@ -2379,8 +2379,9 @@ class PlexMediathek extends IPSModuleStrict
         switch ($this->ReadPropertyInteger('PowerMode')) {
             case 5:
                 $s = $this->LGConnect(2);
-                $p = $s !== null;
+                $p = false;
                 if ($s !== null) {
+                    $p = $this->LGPowerOn($s);
                     fclose($s);
                 }
                 break;
@@ -2425,19 +2426,12 @@ class PlexMediathek extends IPSModuleStrict
         if ($mode === 5) {
             $s = $this->LGConnect(2);
             if ($s !== null) {
-                if ($this->LGRegister($s, 0)) {
-                    // like webOS: reachable and state Active / Screen Off / Screen Saver = on (Active Standby = off)
-                    $p = $this->LGRequest($s, 'ssap://com.webos.service.tvpower/power/getPowerState');
-                    $state = is_array($p) ? (string)($p['state'] ?? 'Active') : 'Active';
-                    $on = in_array($state, ['Active', 'Screen Off', 'Screen Saver'], true) && !isset($p['processing']);
-                    if ($on) {
-                        $id = (string)($this->LGRequest($s, 'ssap://com.webos.applicationManager/getForegroundAppInfo')['appId'] ?? '');
-                        if ($id !== '' && !isset(json_decode($this->ReadAttributeString('LGAppTitles'), true)[$id])) {
-                            $this->LGLoadAppTitles($s);
-                        }
+                $on = $this->LGPowerOn($s, $registered);
+                if ($on && $registered) {
+                    $id = (string)($this->LGRequest($s, 'ssap://com.webos.applicationManager/getForegroundAppInfo')['appId'] ?? '');
+                    if ($id !== '' && !isset(json_decode($this->ReadAttributeString('LGAppTitles'), true)[$id])) {
+                        $this->LGLoadAppTitles($s);
                     }
-                } else {
-                    $on = true;   // reachable but not paired
                 }
                 fclose($s);
             }
@@ -2891,6 +2885,28 @@ class PlexMediathek extends IPSModuleStrict
             }
         }
         return false;
+    }
+
+    /**
+     * LG: is the TV really on? Many LG TVs keep the websocket reachable in standby (Quick Start+)
+     * but refuse the registration („Try Again Later (EWS)“). So: paired and registration refused = off;
+     * registered → like webOS, state Active / Screen Off / Screen Saver = on (Active Standby = off);
+     * not paired yet → reachable counts as on (no better information).
+     */
+    private function LGPowerOn($s, ?bool &$registered = null): bool
+    {
+        $registered = false;
+        if ($this->ReadAttributeString('LGClientKey') === '') {
+            return true;   // reachable but not paired
+        }
+        if (!$this->LGRegister($s, 0)) {
+            $this->SendDebug('LG', 'registration refused – TV in standby', 0);
+            return false;
+        }
+        $registered = true;
+        $p = $this->LGRequest($s, 'ssap://com.webos.service.tvpower/power/getPowerState');
+        $state = is_array($p) ? (string)($p['state'] ?? 'Active') : 'Active';
+        return in_array($state, ['Active', 'Screen Off', 'Screen Saver'], true) && !isset($p['processing']);
     }
 
     /** One SSAP request; returns the payload or null. */
