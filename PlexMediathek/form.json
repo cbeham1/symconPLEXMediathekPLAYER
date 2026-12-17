@@ -577,6 +577,11 @@
                             ]
                         },
                         {
+                            "type": "CheckBox",
+                            "name": "NowPlayingSwitch",
+                            "caption": "Picture switchable in the tile (gear, kept per device)"
+                        },
+                        {
                             "type": "NumberSpinner",
                             "name": "NowPlayingInterval",
                             "caption": "Update every",

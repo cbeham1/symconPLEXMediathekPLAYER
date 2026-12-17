@@ -409,7 +409,8 @@
             "Wednesday": "Mittwoch",
             "Thursday": "Donnerstag",
             "Friday": "Freitag",
-            "Saturday": "Samstag"
+            "Saturday": "Samstag",
+            "Picture switchable in the tile (gear, kept per device)": "Ruhebild in der Kachel umschaltbar (Zahnrad, je Gerät gemerkt)"
         }
     }
 }

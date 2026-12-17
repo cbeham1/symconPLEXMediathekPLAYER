@@ -82,6 +82,7 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterPropertyInteger('Navigation', 2);            // 0 scroll, 1 pages, 2 pages + A–Z bar
         $this->RegisterPropertyInteger('ColorScheme', 0);           // 0 Plex gold, 1 accent of the visualisation, 2 Jellyfin, 3 light
         $this->RegisterPropertyInteger('IdleStyle', 0);
+        $this->RegisterPropertyBoolean('NowPlayingSwitch', true);    // 2.5: tile as hook page with gear to switch the idle picture per device
         $this->RegisterPropertyBoolean('HistoryEnabled', false);      // 2.0: history of titles / TV apps and kids' screen time
         $this->RegisterPropertyInteger('HistoryMax', 50);
         $this->RegisterPropertyBoolean('HistoryApps', true);          // record other apps of an LG TV (built-in control or webOS module)
@@ -150,7 +151,15 @@ class PlexMediathek extends IPSModuleStrict
 
         $nowPlaying = $this->ReadPropertyBoolean('NowPlayingTile');
         $this->MaintainVariable('NowPlaying', $this->Translate('Now playing'), VARIABLETYPE_STRING, '~HTMLBox', 3, $nowPlaying);
-        $this->SetTimerInterval('NowPlaying', $nowPlaying ? max(5, $this->ReadPropertyInteger('NowPlayingInterval')) * 1000 : 0);
+        $switch = $nowPlaying && $this->ReadPropertyBoolean('NowPlayingSwitch');
+        // with the gear the tile is a page of the hook that loads itself; otherwise the HTML box is refreshed by the timer
+        $this->SetTimerInterval('NowPlaying', $nowPlaying && !$switch ? max(5, $this->ReadPropertyInteger('NowPlayingInterval')) * 1000 : 0);
+        if ($switch) {
+            $frame = '<iframe src="' . htmlspecialchars($this->HookPath()) . '?a=now" style="width:100%;height:100%;min-height:320px;border:0;display:block;background:transparent"></iframe>';
+            if ($this->GetValue('NowPlaying') !== $frame) {
+                $this->SetValue('NowPlaying', $frame);
+            }
+        }
         $history = $this->ReadPropertyBoolean('HistoryEnabled');
         $this->MaintainVariable('History', $this->Translate('History'), VARIABLETYPE_STRING, '~HTMLBox', 4, $history);
         $this->MaintainVariable('KidsToday', $this->Translate('Kids\' screen time today (min)'), VARIABLETYPE_INTEGER, '', 5, $history && trim($this->ReadPropertyString('KidsUsers')) !== '');
@@ -871,6 +880,19 @@ class PlexMediathek extends IPSModuleStrict
         if ($a === '') {
             header('Content-Type: text/html; charset=utf-8');
             echo $this->Page();
+            return;
+        }
+        if ($a === 'now' || $a === 'nowhtml') {
+            header('Content-Type: text/html; charset=utf-8');
+            header('Cache-Control: no-store');
+            if ($a === 'now') {
+                echo $this->NowPage();
+                return;
+            }
+            $st = (int)($_GET['st'] ?? -1);
+            $this->idleOverride = $st >= 0 && $st <= 5 ? $st : null;
+            $this->UseServer(0);
+            echo $this->NowPlayingHtml();
             return;
         }
         if ($a === 'remote') {
@@ -3164,7 +3186,7 @@ class PlexMediathek extends IPSModuleStrict
     /** Updates the HTML box variable "Now playing" (timer, when the option is on). */
     public function UpdateNowPlaying(): void
     {
-        if (!$this->ReadPropertyBoolean('NowPlayingTile') || @$this->GetIDForIdent('NowPlaying') === false) {
+        if (!$this->ReadPropertyBoolean('NowPlayingTile') || @$this->GetIDForIdent('NowPlaying') === false || $this->ReadPropertyBoolean('NowPlayingSwitch')) {
             return;
         }
         $html = $this->NowPlayingHtml();
@@ -3872,11 +3894,44 @@ class PlexMediathek extends IPSModuleStrict
         return htmlspecialchars($this->HookPath() . '?' . ($server === 1 ? 's=1&' : '') . 'a=img&p=' . rawurlencode($path) . ($large ? '&g=1' : ''), ENT_QUOTES);
     }
 
+    /** idle picture chosen in the tile (gear), null = instance setting */
+    private ?int $idleOverride = null;
+
+    /** Page of the tile „Now playing“ with gear (hook ?a=now): loads ?a=nowhtml every few seconds, idle picture per device. */
+    private function NowPage(): string
+    {
+        $names = ['New in the library (posters)', 'Movie tip (scene, not yet watched)', 'Cinema curtain', 'Quiet TV with clock',
+            'Bento overview (clock, continue watching, new, screen time)', 'Ambient gallery (scenes of new titles, glass card)'];
+        $cfg = json_encode(['hook' => $this->HookPath(), 'def' => $this->ReadPropertyInteger('IdleStyle'),
+            'iv' => max(5, $this->ReadPropertyInteger('NowPlayingInterval')), 'names' => array_map(fn($n) => preg_replace('/\s*\(.*$/', '', $this->Translate($n)), $names),
+            'title' => $this->Translate('Picture when nothing plays')], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
+        return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'
+            . 'html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:Segoe UI,Arial,sans-serif}#np{height:100%}'
+            . '#zr{position:absolute;top:10px;right:10px;z-index:20;width:36px;height:36px;border-radius:50%;background:#0008;border:1px solid #ffffff22;color:#cfdbe6;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .2s}'
+            . '#zr:hover{opacity:1}#zr svg{width:19px;height:19px}'
+            . '#wahl{position:absolute;top:52px;right:10px;z-index:21;background:#141c24;border:1px solid #2c3a47;border-radius:14px;padding:6px;display:none;box-shadow:0 12px 30px #000a;color:#e6eef5}'
+            . '#wahl.an{display:block}#wahl small{display:block;padding:6px 12px;color:#8fa3b5;font-size:12px}#wahl b{display:block;padding:11px 16px;border-radius:9px;font-weight:500;font-size:15px;cursor:pointer;white-space:nowrap}'
+            . '#wahl b:hover{background:#243140}#wahl b.an{background:#e5a00d;color:#17110a}</style></head><body>'
+            . '<div id="np"></div><div id="zr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div><div id="wahl"></div>'
+            . '<script>var NC=' . $cfg . ';'
+            . 'function lsg(k){try{return localStorage.getItem(k)}catch(x){var m=(window.name||"").match(new RegExp("(?:^|;)"+k+"=([^;]*)"));return m?decodeURIComponent(m[1]):null}}'
+            . 'function lss(k,v){try{localStorage.setItem(k,v)}catch(x){window.name=(window.name||"").replace(new RegExp("(?:^|;)"+k+"=[^;]*"),"")+";"+k+"="+encodeURIComponent(v)}}'
+            . 'var ST=lsg("plexmt_idle");ST=ST===null||ST===""?NC.def:+ST;var last="",tm=null;'
+            . 'function load(){clearTimeout(tm);var r=new XMLHttpRequest();r.open("GET",NC.hook+"?a=nowhtml&st="+ST+"&ts="+Date.now(),true);r.timeout=20000;'
+            . 'r.onload=function(){if(r.status==200&&r.responseText&&r.responseText!==last){last=r.responseText;document.getElementById("np").innerHTML=last}tm=setTimeout(load,NC.iv*1000)};'
+            . 'r.onerror=r.ontimeout=function(){tm=setTimeout(load,NC.iv*1000)};r.send()}'
+            . 'function menu(){var w=document.getElementById("wahl");w.innerHTML="<small>"+NC.title+"</small>"+NC.names.map(function(n,i){return "<b data-s=\""+i+"\" class=\""+(i==ST?"an":"")+"\">"+n+"</b>"}).join("")}'
+            . 'document.getElementById("zr").onclick=function(e){e.stopPropagation();menu();document.getElementById("wahl").classList.toggle("an")};'
+            . 'document.getElementById("wahl").onclick=function(e){var b=e.target.closest("[data-s]");if(!b)return;ST=+b.getAttribute("data-s");lss("plexmt_idle",ST);this.classList.remove("an");last="";load()};'
+            . 'document.addEventListener("click",function(e){if(!e.target.closest("#wahl,#zr"))document.getElementById("wahl").classList.remove("an")});'
+            . 'load();</script></body></html>';
+    }
+
     /** "Now playing" tile when nothing plays ('idle'), the server is not reachable ('err') or a protected title plays ('lock'). */
     private function IdleHtml(string $z, string $stateText): string
     {
         $esc = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $style = max(0, min(5, $this->ReadPropertyInteger('IdleStyle')));
+        $style = max(0, min(5, $this->idleOverride ?? $this->ReadPropertyInteger('IdleStyle')));
         $d = $z === 'err' ? (json_decode($this->GetBuffer('Idle'), true) ?: ['new' => 0, 'posters' => [], 'tip' => null]) : $this->IdleData($style);
         $jf = $this->ReadPropertyInteger('ServerType') === 1;
         $logo = $jf
