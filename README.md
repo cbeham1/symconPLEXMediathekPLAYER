@@ -109,6 +109,20 @@ Everything under **Display** in the instance:
 title not yet watched, changes every 30 min) · cinema curtain · quiet TV with clock. Own views for “server not reachable” and
 “title from a protected library”. Only libraries without PIN are used.
 
+## History and kids' screen time (from 2.0)
+
+Switch on under **History and kids' screen time**. Every 15 s the instance records what plays on the TV:
+
+- **Titles** of Plex and Jellyfin (both servers) as cards with cover, year, episode, period, duration, user and source;
+  deviations like transcoding are highlighted, tapping shows audio/video. New entry for another title or after a 6 h pause.
+- **Other apps** of an LG TV (Netflix, Prime Video, live TV …) per day as small chips – with built-in LG control or the LG webOS module.
+- **Kids' screen time**: users counted as kids, minutes per day with a bar up to the limit; page back day by day with ◀ ▶
+  (60 days) including the titles watched. Variable “Kids' screen time today (min)”. When the limit is reached: one message a day
+  (Meldungszentrale) and optionally your own script (`$_IPS['MINUTES']`, `$_IPS['TEXT']`).
+- **Display names** for accounts, e.g. `login=Parents`.
+- Missing covers of older entries are looked up in the libraries step by step.
+- **Import** from a string variable (list of entries or days) in the actions.
+
 ## Switching on the TV
 
 | Option | Needs | Starting the Plex app |

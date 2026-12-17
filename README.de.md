@@ -120,6 +120,20 @@ Alles unter **Anzeige** in der Instanz:
 Filmtipp (Szenenbild eines noch nicht gesehenen Titels, wechselt alle 30 min) · Kino-Vorhang · Ruhiger Fernseher mit Uhr.
 Eigene Ansichten für „Server nicht erreichbar“ und „Titel aus geschützter Bibliothek“. Es werden nur Bibliotheken ohne PIN verwendet.
 
+## Verlauf und Fernsehzeit Kinder (ab 2.0)
+
+Unter **Verlauf und Fernsehzeit Kinder** einschalten. Die Instanz zeichnet dann alle 15 s auf, was am Fernseher läuft:
+
+- **Titel** von Plex und Jellyfin (beide Server) als Karten mit Cover, Jahr, Folge, Zeitraum, Dauer, Benutzer, Quelle;
+  Abweichungen wie „Umwandlung“ werden hervorgehoben, Antippen zeigt Ton/Video. Neuer Eintrag bei anderem Titel oder nach 6 h Pause.
+- **Andere Apps** eines LG-TVs (Netflix, Prime Video, Live TV …) je Tag als kleine Chips – mit eingebauter LG-Steuerung oder LG-webOS-Modul.
+- **Fernsehzeit Kinder**: Benutzer, die als Kinder zählen (z. B. `Kinder`), je Tag in Minuten mit Balken bis zur Grenze;
+  mit ◀ ▶ tageweise zurückblättern (60 Tage) inkl. gesehener Titel. Variable „Fernsehzeit Kinder heute (min)“.
+  Bei Erreichen der Grenze einmal am Tag Meldung (Meldungszentrale) und optional ein eigenes Skript (`$_IPS['MINUTES']`, `$_IPS['TEXT']`).
+- **Anzeigenamen** für Konten, z. B. `off3587=Eltern`.
+- Fehlende Cover älterer Einträge werden nach und nach in den Bibliotheken gesucht.
+- **Übernahme** aus dem Skript „Plex LG“: in den Aktionen die String-Variable „Verlauf (Daten, intern)“ bzw. „Fernsehzeit Kinder je Tag (intern)“ wählen → Übernehmen.
+
 ## Fernseher einschalten
 
 | Variante | Braucht | Plex-App starten |

@@ -29,8 +29,14 @@
             "caption": "Server type",
             "onChange": "IPS_RequestAction($id, 'ServerTypeChanged', $ServerType);",
             "options": [
-                { "caption": "Plex Media Server", "value": 0 },
-                { "caption": "Jellyfin", "value": 1 }
+                {
+                    "caption": "Plex Media Server",
+                    "value": 0
+                },
+                {
+                    "caption": "Jellyfin",
+                    "value": 1
+                }
             ]
         },
         {
@@ -145,15 +151,42 @@
                     "caption": "Switch on with",
                     "onChange": "IPS_RequestAction($id, 'PowerModeChanged', $PowerMode);",
                     "options": [
-                        { "caption": "Not at all (player is always ready)", "value": 0 },
-                        { "caption": "LG webOS module (switch on + start Plex/Jellyfin app)", "value": 1 },
-                        { "caption": "Switch variable (RequestAction true)", "value": 2 },
-                        { "caption": "Script", "value": 3 },
-                        { "caption": "Wake-on-LAN (no additional module needed)", "value": 4 },
-                        { "caption": "LG webOS built in (switch on + start Plex/Jellyfin app, no additional module)", "value": 5 },
-                        { "caption": "Samsung Tizen built in (switch on + start Plex/Jellyfin app)", "value": 6 },
-                        { "caption": "Sony Bravia built in (switch on + start Plex/Jellyfin app)", "value": 7 },
-                        { "caption": "Roku TV built in (switch on + start Plex/Jellyfin app)", "value": 8 }
+                        {
+                            "caption": "Not at all (player is always ready)",
+                            "value": 0
+                        },
+                        {
+                            "caption": "LG webOS module (switch on + start Plex/Jellyfin app)",
+                            "value": 1
+                        },
+                        {
+                            "caption": "Switch variable (RequestAction true)",
+                            "value": 2
+                        },
+                        {
+                            "caption": "Script",
+                            "value": 3
+                        },
+                        {
+                            "caption": "Wake-on-LAN (no additional module needed)",
+                            "value": 4
+                        },
+                        {
+                            "caption": "LG webOS built in (switch on + start Plex/Jellyfin app, no additional module)",
+                            "value": 5
+                        },
+                        {
+                            "caption": "Samsung Tizen built in (switch on + start Plex/Jellyfin app)",
+                            "value": 6
+                        },
+                        {
+                            "caption": "Sony Bravia built in (switch on + start Plex/Jellyfin app)",
+                            "value": 7
+                        },
+                        {
+                            "caption": "Roku TV built in (switch on + start Plex/Jellyfin app)",
+                            "value": 8
+                        }
                     ]
                 },
                 {
@@ -175,8 +208,16 @@
                     "type": "RowLayout",
                     "name": "LGButtons",
                     "items": [
-                        { "type": "Button", "caption": "Pair with TV", "onClick": "echo PLEXMT_PairTV($id);" },
-                        { "type": "Button", "caption": "Test TV connection", "onClick": "echo PLEXMT_TestTV($id);" }
+                        {
+                            "type": "Button",
+                            "caption": "Pair with TV",
+                            "onClick": "echo PLEXMT_PairTV($id);"
+                        },
+                        {
+                            "type": "Button",
+                            "caption": "Test TV connection",
+                            "onClick": "echo PLEXMT_TestTV($id);"
+                        }
                     ]
                 },
                 {
@@ -252,11 +293,42 @@
                     "add": false,
                     "delete": false,
                     "columns": [
-                        { "caption": "Key", "name": "key", "width": "70px", "save": true },
-                        { "caption": "Library", "name": "title", "width": "auto", "save": true },
-                        { "caption": "Order", "name": "order", "width": "100px", "edit": { "type": "NumberSpinner" } },
-                        { "caption": "Show", "name": "show", "width": "90px", "edit": { "type": "CheckBox" } },
-                        { "caption": "PIN required", "name": "locked", "width": "120px", "edit": { "type": "CheckBox" } }
+                        {
+                            "caption": "Key",
+                            "name": "key",
+                            "width": "70px",
+                            "save": true
+                        },
+                        {
+                            "caption": "Library",
+                            "name": "title",
+                            "width": "auto",
+                            "save": true
+                        },
+                        {
+                            "caption": "Order",
+                            "name": "order",
+                            "width": "100px",
+                            "edit": {
+                                "type": "NumberSpinner"
+                            }
+                        },
+                        {
+                            "caption": "Show",
+                            "name": "show",
+                            "width": "90px",
+                            "edit": {
+                                "type": "CheckBox"
+                            }
+                        },
+                        {
+                            "caption": "PIN required",
+                            "name": "locked",
+                            "width": "120px",
+                            "edit": {
+                                "type": "CheckBox"
+                            }
+                        }
                     ],
                     "values": []
                 },
@@ -300,10 +372,22 @@
                     "name": "DefaultSort",
                     "caption": "Default sorting",
                     "options": [
-                        { "caption": "A – Z", "value": "t" },
-                        { "caption": "Newest", "value": "a" },
-                        { "caption": "Year", "value": "y" },
-                        { "caption": "Rating", "value": "r" }
+                        {
+                            "caption": "A – Z",
+                            "value": "t"
+                        },
+                        {
+                            "caption": "Newest",
+                            "value": "a"
+                        },
+                        {
+                            "caption": "Year",
+                            "value": "y"
+                        },
+                        {
+                            "caption": "Rating",
+                            "value": "r"
+                        }
                     ]
                 },
                 {
@@ -311,8 +395,14 @@
                     "name": "HeaderStyle",
                     "caption": "Header",
                     "options": [
-                        { "caption": "Compact", "value": 0 },
-                        { "caption": "Banner of the title playing (compact when nothing plays)", "value": 1 }
+                        {
+                            "caption": "Compact",
+                            "value": 0
+                        },
+                        {
+                            "caption": "Banner of the title playing (compact when nothing plays)",
+                            "value": 1
+                        }
                     ]
                 },
                 {
@@ -320,11 +410,26 @@
                     "name": "ViewDefault",
                     "caption": "Default view",
                     "options": [
-                        { "caption": "Covers", "value": "c" },
-                        { "caption": "Small covers", "value": "s" },
-                        { "caption": "Large covers", "value": "l" },
-                        { "caption": "List", "value": "li" },
-                        { "caption": "Shelves", "value": "r" }
+                        {
+                            "caption": "Covers",
+                            "value": "c"
+                        },
+                        {
+                            "caption": "Small covers",
+                            "value": "s"
+                        },
+                        {
+                            "caption": "Large covers",
+                            "value": "l"
+                        },
+                        {
+                            "caption": "List",
+                            "value": "li"
+                        },
+                        {
+                            "caption": "Shelves",
+                            "value": "r"
+                        }
                     ]
                 },
                 {
@@ -334,10 +439,26 @@
                 {
                     "type": "RowLayout",
                     "items": [
-                        { "type": "CheckBox", "name": "ViewSmall", "caption": "Small covers" },
-                        { "type": "CheckBox", "name": "ViewLarge", "caption": "Large covers" },
-                        { "type": "CheckBox", "name": "ViewList", "caption": "List" },
-                        { "type": "CheckBox", "name": "ViewShelves", "caption": "Shelves" }
+                        {
+                            "type": "CheckBox",
+                            "name": "ViewSmall",
+                            "caption": "Small covers"
+                        },
+                        {
+                            "type": "CheckBox",
+                            "name": "ViewLarge",
+                            "caption": "Large covers"
+                        },
+                        {
+                            "type": "CheckBox",
+                            "name": "ViewList",
+                            "caption": "List"
+                        },
+                        {
+                            "type": "CheckBox",
+                            "name": "ViewShelves",
+                            "caption": "Shelves"
+                        }
                     ]
                 },
                 {
@@ -345,9 +466,18 @@
                     "name": "Navigation",
                     "caption": "Navigation",
                     "options": [
-                        { "caption": "Scroll", "value": 0 },
-                        { "caption": "Pages (arrows, swipe)", "value": 1 },
-                        { "caption": "Pages + A–Z bar", "value": 2 }
+                        {
+                            "caption": "Scroll",
+                            "value": 0
+                        },
+                        {
+                            "caption": "Pages (arrows, swipe)",
+                            "value": 1
+                        },
+                        {
+                            "caption": "Pages + A–Z bar",
+                            "value": 2
+                        }
                     ]
                 },
                 {
@@ -355,10 +485,22 @@
                     "name": "ColorScheme",
                     "caption": "Colour scheme",
                     "options": [
-                        { "caption": "Plex gold", "value": 0 },
-                        { "caption": "Accent colour of the visualisation", "value": 1 },
-                        { "caption": "Jellyfin", "value": 2 },
-                        { "caption": "Light", "value": 3 }
+                        {
+                            "caption": "Plex gold",
+                            "value": 0
+                        },
+                        {
+                            "caption": "Accent colour of the visualisation",
+                            "value": 1
+                        },
+                        {
+                            "caption": "Jellyfin",
+                            "value": 2
+                        },
+                        {
+                            "caption": "Light",
+                            "value": 3
+                        }
                     ]
                 },
                 {
@@ -404,10 +546,22 @@
                             "name": "IdleStyle",
                             "caption": "Picture when nothing plays",
                             "options": [
-                                { "caption": "New in the library (posters)", "value": 0 },
-                                { "caption": "Movie tip (scene, not yet watched)", "value": 1 },
-                                { "caption": "Cinema curtain", "value": 2 },
-                                { "caption": "Quiet TV with clock", "value": 3 }
+                                {
+                                    "caption": "New in the library (posters)",
+                                    "value": 0
+                                },
+                                {
+                                    "caption": "Movie tip (scene, not yet watched)",
+                                    "value": 1
+                                },
+                                {
+                                    "caption": "Cinema curtain",
+                                    "value": 2
+                                },
+                                {
+                                    "caption": "Quiet TV with clock",
+                                    "value": 3
+                                }
                             ]
                         },
                         {
@@ -448,6 +602,62 @@
                             "onClick": "echo PLEXMT_TestJellyfin($id);"
                         }
                     ]
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "History and kids' screen time",
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Records what plays on the TV (Plex / Jellyfin titles with cover, user, audio and video; other apps of an LG TV) into the HTML box variable „History“ and counts the screen time of the kids per day."
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "HistoryEnabled",
+                    "caption": "Record history"
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "HistoryMax",
+                    "caption": "Keep entries",
+                    "minimum": 10,
+                    "maximum": 200
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "HistoryApps",
+                    "caption": "Also record other apps of the TV (LG webOS: built-in control or LG webOS module)"
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "UserAliases",
+                    "caption": "Display names of accounts (e.g. login=Parents, comma separated)",
+                    "width": "500px"
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "KidsUsers",
+                    "caption": "Users counted as kids (comma separated, empty = no screen time)",
+                    "width": "500px"
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "KidsLimit",
+                    "caption": "Screen time limit per day (0 = none)",
+                    "suffix": "min",
+                    "minimum": 0,
+                    "maximum": 1440
+                },
+                {
+                    "type": "SelectScript",
+                    "name": "KidsScript",
+                    "caption": "Script when the limit is reached (optional, $_IPS['MINUTES'], $_IPS['TEXT'])"
+                },
+                {
+                    "type": "Label",
+                    "caption": "When the limit is reached a message goes to Meldungszentrale (if used) once a day."
                 }
             ]
         },
@@ -537,6 +747,31 @@
             "onClick": "echo PLEXMT_Diagnose($id);"
         },
         {
+            "type": "ExpansionPanel",
+            "caption": "Import history (script „Plex LG“)",
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Takes over the history (list) or the kids' days (object by date) from a string variable, e.g. „Verlauf (Daten, intern)“ or „Fernsehzeit Kinder je Tag (intern)“."
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "SelectVariable",
+                            "name": "ImportVar",
+                            "caption": "Variable"
+                        },
+                        {
+                            "type": "Button",
+                            "caption": "Import",
+                            "onClick": "echo PLEXMT_ImportHistory($id, $ImportVar);"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
             "type": "Button",
             "caption": "Load all covers now",
             "onClick": "PLEXMT_PreloadCoversAsync($id); echo 'OK';"
@@ -572,15 +807,55 @@
         }
     ],
     "status": [
-        { "code": 104, "icon": "inactive", "caption": "Please enter server address and Plex token." },
-        { "code": 201, "icon": "error", "caption": "Please select a player." },
-        { "code": 202, "icon": "error", "caption": "The PIN must have exactly 4 digits." },
-        { "code": 209, "icon": "error", "caption": "Second media server incomplete: address, key, player (and Jellyfin user) needed – or switch it off." },
-        { "code": 208,"icon": "error", "caption": "The WebHook path is already used by another instance – please enter another one (Display › WebHook)." },
-        { "code": 207,"icon": "error", "caption": "Jellyfin: please select the user." },
-        { "code": 206,"icon": "error", "caption": "Sony Bravia: please enter the pre-shared key." },
-        { "code": 205,"icon": "error", "caption": "Built-in TV control: please enter the IP address of the TV." },
-        { "code": 204,"icon": "error", "caption": "Wake-on-LAN: please enter a valid MAC address." },
-        { "code": 203,"icon": "error", "caption": "Libraries are marked „PIN required“ but no PIN is set – they stay locked." }
+        {
+            "code": 104,
+            "icon": "inactive",
+            "caption": "Please enter server address and Plex token."
+        },
+        {
+            "code": 201,
+            "icon": "error",
+            "caption": "Please select a player."
+        },
+        {
+            "code": 202,
+            "icon": "error",
+            "caption": "The PIN must have exactly 4 digits."
+        },
+        {
+            "code": 209,
+            "icon": "error",
+            "caption": "Second media server incomplete: address, key, player (and Jellyfin user) needed – or switch it off."
+        },
+        {
+            "code": 208,
+            "icon": "error",
+            "caption": "The WebHook path is already used by another instance – please enter another one (Display › WebHook)."
+        },
+        {
+            "code": 207,
+            "icon": "error",
+            "caption": "Jellyfin: please select the user."
+        },
+        {
+            "code": 206,
+            "icon": "error",
+            "caption": "Sony Bravia: please enter the pre-shared key."
+        },
+        {
+            "code": 205,
+            "icon": "error",
+            "caption": "Built-in TV control: please enter the IP address of the TV."
+        },
+        {
+            "code": 204,
+            "icon": "error",
+            "caption": "Wake-on-LAN: please enter a valid MAC address."
+        },
+        {
+            "code": 203,
+            "icon": "error",
+            "caption": "Libraries are marked „PIN required“ but no PIN is set – they stay locked."
+        }
     ]
 }

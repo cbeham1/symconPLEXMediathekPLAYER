@@ -75,7 +75,17 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterPropertyBoolean('ViewShelves', true);
         $this->RegisterPropertyInteger('Navigation', 2);            // 0 scroll, 1 pages, 2 pages + A–Z bar
         $this->RegisterPropertyInteger('ColorScheme', 0);           // 0 Plex gold, 1 accent of the visualisation, 2 Jellyfin, 3 light
-        $this->RegisterPropertyInteger('IdleStyle', 0);             // "Now playing" when idle: 0 new titles, 1 movie tip, 2 cinema curtain, 3 quiet TV
+        $this->RegisterPropertyInteger('IdleStyle', 0);
+        $this->RegisterPropertyBoolean('HistoryEnabled', false);      // 2.0: history of titles / TV apps and kids' screen time
+        $this->RegisterPropertyInteger('HistoryMax', 50);
+        $this->RegisterPropertyBoolean('HistoryApps', true);          // record other apps of an LG TV (built-in control or webOS module)
+        $this->RegisterPropertyString('UserAliases', '');             // e.g. "off3587=Parents"
+        $this->RegisterPropertyString('KidsUsers', '');               // users counted as kids, comma separated
+        $this->RegisterPropertyInteger('KidsLimit', 120);             // min per day, 0 = no limit
+        $this->RegisterPropertyInteger('KidsScript', 0);
+        $this->RegisterAttributeString('HistoryData', '[]');
+        $this->RegisterAttributeString('KidsDays', '{}');
+        $this->RegisterAttributeString('KidsNotified', '');             // "Now playing" when idle: 0 new titles, 1 movie tip, 2 cinema curtain, 3 quiet TV
         $this->RegisterPropertyInteger('ListTimeout', 20);          // s, loading a whole library (large libraries are slow)
         $this->RegisterPropertyInteger('CoverHour', 4);
         $this->RegisterPropertyBoolean('HTMLBox', false);
@@ -105,6 +115,7 @@ class PlexMediathek extends IPSModuleStrict
 
         $this->RegisterTimer('Covers', 0, 'PLEXMT_PreloadCovers($_IPS[\'TARGET\']);');
         $this->RegisterTimer('NowPlaying', 0, 'PLEXMT_UpdateNowPlaying($_IPS[\'TARGET\']);');
+        $this->RegisterTimer('History', 0, 'PLEXMT_UpdateHistory($_IPS[\'TARGET\']);');
         $this->SetVisualizationType(1);
     }
 
@@ -129,6 +140,10 @@ class PlexMediathek extends IPSModuleStrict
         $nowPlaying = $this->ReadPropertyBoolean('NowPlayingTile');
         $this->MaintainVariable('NowPlaying', $this->Translate('Now playing'), VARIABLETYPE_STRING, '~HTMLBox', 3, $nowPlaying);
         $this->SetTimerInterval('NowPlaying', $nowPlaying ? max(5, $this->ReadPropertyInteger('NowPlayingInterval')) * 1000 : 0);
+        $history = $this->ReadPropertyBoolean('HistoryEnabled');
+        $this->MaintainVariable('History', $this->Translate('History'), VARIABLETYPE_STRING, '~HTMLBox', 4, $history);
+        $this->MaintainVariable('KidsToday', $this->Translate('Kids\' screen time today (min)'), VARIABLETYPE_INTEGER, '', 5, $history && trim($this->ReadPropertyString('KidsUsers')) !== '');
+        $this->SetTimerInterval('History', $history ? 15000 : 0);
 
         $this->RegisterMessage(0, IPS_KERNELSTARTED);
         $hookOk = true;
@@ -2571,6 +2586,459 @@ class PlexMediathek extends IPSModuleStrict
             . '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:' . $f(.6, 1.1, 5, 12) . ';font-size:' . $f(1.4, 2.5, 13, 24) . ';color:#c2ced9"><span>' . $this->Clock($pos) . ' / ' . $this->Clock($dur) . '</span>'
             . '<span style="color:#fff;font-weight:700;font-size:1.15em">' . $esc($end) . '</span></div></div>'
             . '</div></div></div>';
+    }
+
+    // ------------------------------------------------------------------ History and kids' screen time (2.0)
+
+    /** Timer: records what plays on the TV (titles of Plex / Jellyfin, other TV apps) and updates history and screen time. */
+    public function UpdateHistory(): void
+    {
+        if (!$this->ReadPropertyBoolean('HistoryEnabled')) {
+            return;
+        }
+        $list = json_decode($this->ReadAttributeString('HistoryData'), true);
+        $list = is_array($list) ? $list : [];
+        $now = time();
+        $changed = false;
+        $entry = $this->HistoryCurrent();
+        if ($entry !== null) {
+            $new = $list === [] || ($list[0]['titel'] ?? '') !== $entry['titel'] || $now - (int)($list[0]['zuletzt'] ?? 0) > 6 * 3600;
+            if ($new) {
+                array_unshift($list, ['start' => $now, 'zuletzt' => $now] + $entry);
+                $list = array_slice($list, 0, max(10, min(200, $this->ReadPropertyInteger('HistoryMax'))));
+            } else {
+                $list[0]['zuletzt'] = $now;
+                foreach (['sprache', 'video', 'modus', 'quelle', 'bild', 'typ', 'benutzer'] as $k) {
+                    if (($entry[$k] ?? '') !== '') {
+                        $list[0][$k] = $entry[$k];
+                    }
+                }
+            }
+            $changed = true;
+        }
+        // missing covers of older entries: at most one search per run
+        foreach ($list as $i => $e) {
+            if (($e['quelle'] ?? '') === 'App' || !empty($e['bild']) || !empty($e['bildVersucht'])) {
+                continue;
+            }
+            $list[$i]['bild'] = $this->HistoryCover((string)($e['titel'] ?? ''));
+            $list[$i]['bildVersucht'] = $now;
+            $changed = true;
+            break;
+        }
+        if ($changed) {
+            $this->WriteAttributeString('HistoryData', (string)json_encode($list, JSON_UNESCAPED_UNICODE));
+        }
+        // kids' screen time per day (split at midnight), 60 days kept – the larger value of a day wins
+        $days = json_decode($this->ReadAttributeString('KidsDays'), true);
+        $days = is_array($days) ? $days : [];
+        $calc = [];
+        foreach ($list as $e) {
+            if (($e['quelle'] ?? '') === 'App' || !$this->IsKid((string)($e['benutzer'] ?? ''))) {
+                continue;
+            }
+            $from = (int)$e['start'];
+            $to = max($from, (int)($e['zuletzt'] ?? $from));
+            [$name] = $this->TitleParts((string)($e['titel'] ?? ''));
+            for ($t0 = strtotime('today', $from); $t0 <= $to; $t0 = strtotime('+1 day', $t0)) {
+                $d = date('Y-m-d', $t0);
+                $calc[$d]['s'] = ($calc[$d]['s'] ?? 0) + max(0, min($to, strtotime('+1 day', $t0)) - max($from, $t0));
+                if ($name !== '' && !in_array($name, $calc[$d]['t'] ?? [], true)) {
+                    $calc[$d]['t'][] = $name;
+                }
+            }
+        }
+        $merged = $days;
+        foreach ($calc as $d => $w) {
+            $m = intdiv((int)$w['s'], 60);
+            if ($m >= (int)($merged[$d]['m'] ?? -1)) {
+                $merged[$d] = ['m' => $m, 't' => array_slice(array_reverse($w['t'] ?? []), 0, 8)];
+            }
+        }
+        krsort($merged);
+        $merged = array_slice($merged, 0, 60, true);
+        if ($merged !== $days) {
+            $this->WriteAttributeString('KidsDays', (string)json_encode($merged, JSON_UNESCAPED_UNICODE));
+        }
+        $today = intdiv((int)($calc[date('Y-m-d')]['s'] ?? 0), 60);
+        $merged[date('Y-m-d')]['m'] = $today;
+        if (@$this->GetIDForIdent('KidsToday') !== false && $this->GetValue('KidsToday') !== $today) {
+            $this->SetValue('KidsToday', $today);
+        }
+        $limit = $this->ReadPropertyInteger('KidsLimit');
+        if ($limit > 0 && $today >= $limit && $this->ReadAttributeString('KidsNotified') !== date('Y-m-d')) {
+            $this->WriteAttributeString('KidsNotified', date('Y-m-d'));
+            $text = sprintf($this->Translate('The kids have already watched %s of TV today.'), $this->MinutesText($today));
+            $this->Message($text, false);
+            $this->LogMessage($text, KL_NOTIFY);
+            $script = $this->ReadPropertyInteger('KidsScript');
+            if ($script > 0 && IPS_ScriptExists($script)) {
+                IPS_RunScriptEx($script, ['INSTANCE' => $this->InstanceID, 'ACTION' => 'KidsLimit', 'MINUTES' => $today, 'TEXT' => $text]);
+            }
+        }
+        $html = $this->HistoryHtml($list, $today, $now, $merged);
+        if (@$this->GetIDForIdent('History') !== false && $this->GetValue('History') !== $html) {
+            $this->SetValue('History', $html);
+        }
+    }
+
+    /** Imports the history (list) or the kids' days (object by date) of the script „Plex LG“ from a string variable. */
+    public function ImportHistory(int $VariableID): string
+    {
+        if ($VariableID <= 0 || !IPS_VariableExists($VariableID) || IPS_GetVariable($VariableID)['VariableType'] !== VARIABLETYPE_STRING) {
+            return $this->Translate('Please select a string variable.');
+        }
+        $d = json_decode((string)GetValueString($VariableID), true);
+        if (!is_array($d) || $d === []) {
+            return $this->Translate('The variable contains no history.');
+        }
+        if ($d === array_values($d) && isset($d[0]['start'], $d[0]['titel'])) {
+            $own = json_decode($this->ReadAttributeString('HistoryData'), true) ?: [];
+            $all = array_merge($own, array_values(array_filter($d, static fn($e) => is_array($e) && isset($e['start'], $e['titel']))));
+            $seen = [];
+            $all = array_values(array_filter($all, static function ($e) use (&$seen) {
+                $k = $e['start'] . '|' . $e['titel'];
+                if (isset($seen[$k])) {
+                    return false;
+                }
+                $seen[$k] = true;
+                return true;
+            }));
+            usort($all, static fn($a, $b) => (int)$b['start'] <=> (int)$a['start']);
+            $all = array_slice($all, 0, max(10, min(200, $this->ReadPropertyInteger('HistoryMax'))));
+            $this->WriteAttributeString('HistoryData', (string)json_encode($all, JSON_UNESCAPED_UNICODE));
+            $this->UpdateHistory();
+            return sprintf($this->Translate('%d entries imported.'), count($all));
+        }
+        if ($d !== array_values($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)array_key_first($d))) {
+            $own = json_decode($this->ReadAttributeString('KidsDays'), true) ?: [];
+            foreach ($d as $day => $w) {
+                if (is_array($w) && (int)($w['m'] ?? 0) >= (int)($own[$day]['m'] ?? -1)) {
+                    $own[$day] = ['m' => (int)($w['m'] ?? 0), 't' => array_values((array)($w['t'] ?? []))];
+                }
+            }
+            krsort($own);
+            $this->WriteAttributeString('KidsDays', (string)json_encode(array_slice($own, 0, 60, true), JSON_UNESCAPED_UNICODE));
+            $this->UpdateHistory();
+            return sprintf($this->Translate('%d days of screen time imported.'), count($d));
+        }
+        return $this->Translate('The variable contains no history.');
+    }
+
+    /** Current entry for the history: title on the player (main / second server) or app on the TV; null = nothing. */
+    private function HistoryCurrent(): ?array
+    {
+        foreach ([0, 1] as $srv) {
+            if ($srv === 1 && !$this->AltOn()) {
+                break;
+            }
+            $this->UseServer($srv);
+            if ($this->JF()) {
+                $i = $this->NowPlayingJellyfin(false);
+            } else {
+                $mc = $this->PlexJson('/status/sessions');
+                $i = $mc !== null ? $this->NowPlayingPlex($mc, false) : null;
+            }
+            $this->UseServer(0);
+            if ($i === null || !in_array($i['state'] ?? '', ['playing', 'buffering'], true)) {
+                continue;
+            }
+            if (!empty($i['locked'])) {
+                return ['titel' => $this->Translate('A title from a protected library'), 'benutzer' => '', 'sprache' => '', 'video' => '', 'modus' => '',
+                    'quelle' => $i['source'] ?? $this->Srv(), 'bild' => '', 'typ' => 'locked'];
+            }
+            $titel = $i['title'];
+            if ($i['sub'] !== '' && preg_match('/^(S\d+E\d+) · (.*)$/u', $i['sub'], $m)) {
+                $titel .= ' – ' . $m[1] . ' – ' . $m[2];
+                $typ = 'episode';
+            } else {
+                $titel .= $i['year'] !== '' ? ' (' . $i['year'] . ')' : '';
+                $typ = 'movie';
+            }
+            return ['titel' => $titel, 'benutzer' => $i['user'], 'sprache' => $i['audio'], 'video' => $i['video'], 'modus' => $i['mode'],
+                'quelle' => $i['source'], 'bild' => ($i['th'] ?? '') !== '' ? $srv . '|' . $i['th'] : '', 'typ' => $typ];
+        }
+        $app = $this->ReadPropertyBoolean('HistoryApps') ? $this->TVApp() : '';
+        return $app !== '' ? ['titel' => $app, 'benutzer' => '', 'sprache' => '', 'video' => '', 'modus' => 'App', 'quelle' => 'App', 'bild' => '', 'typ' => 'app'] : null;
+    }
+
+    /** App in the foreground of an LG TV (built-in control or LG webOS module), '' = none / TV off / home screen. Checked at most every 60 s. */
+    private function TVApp(): string
+    {
+        $mode = $this->ReadPropertyInteger('PowerMode');
+        if (!in_array($mode, [1, 5], true) || $this->PowerState() === false) {
+            return '';
+        }
+        $c = json_decode($this->GetBuffer('TVApp'), true);
+        if (is_array($c) && ($c['t'] ?? 0) > time() - 55) {
+            return (string)($c['a'] ?? '');
+        }
+        $id = '';
+        if ($mode === 5) {
+            $s = $this->LGConnect(2);
+            if ($s !== null) {
+                if ($this->LGRegister($s, 0)) {
+                    $id = (string)($this->LGRequest($s, 'ssap://com.webos.applicationManager/getForegroundAppInfo')['appId'] ?? '');
+                }
+                fclose($s);
+            }
+        } else {
+            $webos = $this->ReadPropertyInteger('WebOSInstance');
+            foreach ($webos > 0 && IPS_InstanceExists($webos) ? IPS_GetChildrenIDs($webos) : [] as $child) {
+                $o = IPS_GetObject($child);
+                if ($o['ObjectType'] === OBJECTTYPE_VARIABLE && IPS_GetVariable($child)['VariableType'] === VARIABLETYPE_STRING
+                    && preg_match('/app/i', $o['ObjectIdent'] . ' ' . $o['ObjectName'])) {
+                    $id = trim((string)GetValue($child));
+                    break;
+                }
+            }
+        }
+        $names = ['netflix' => 'Netflix', 'amazon' => 'Prime Video', 'youtube.leanback' => 'YouTube', 'com.webos.app.livetv' => 'Live TV',
+            'com.disney' => 'Disney+', 'org.jellyfin.webos' => 'Jellyfin', 'cdp-30' => 'Plex', 'plex' => 'Plex', 'com.webos.app.hdmi' => 'HDMI',
+            'com.webos.app.browser' => 'Browser', 'spotify' => 'Spotify', 'dazn' => 'DAZN', 'appletv' => 'Apple TV', 'joyn' => 'Joyn', 'zdf' => 'ZDF', 'ard' => 'ARD'];
+        $name = '';
+        if ($id !== '' && !in_array($id, ['com.webos.app.home', 'com.webos.app.homeconnect', 'com.webos.app.screensaver'], true)) {
+            $name = $id;
+            foreach ($names as $k => $n) {
+                if (stripos($id, $k) !== false) {
+                    $name = $n;
+                    break;
+                }
+            }
+            // Plex / Jellyfin app without a session (menu) is not recorded
+            if (in_array($name, ['Plex', 'Jellyfin'], true)) {
+                $name = '';
+            }
+        }
+        $this->SetBuffer('TVApp', (string)json_encode(['t' => time(), 'a' => $name]));
+        return $name;
+    }
+
+    /** Cover of an older history entry from the libraries: "s|path" or '' */
+    private function HistoryCover(string $titel): string
+    {
+        [$name, $year, $ep] = $this->TitleParts($titel);
+        if ($name === '') {
+            return '';
+        }
+        $norm = static fn($s) => mb_strtolower(trim((string)$s), 'UTF-8');
+        foreach ([0, 1] as $srv) {
+            if ($srv === 1 && !$this->AltOn()) {
+                break;
+            }
+            $this->UseServer($srv);
+            $found = '';
+            if ($this->JF()) {
+                $j = $this->JfJson('/Items?Recursive=true&Limit=10&Fields=ProductionYear&IncludeItemTypes=' . ($ep !== '' ? 'Series' : 'Movie,Series')
+                    . '&searchTerm=' . rawurlencode($name), 3);
+                foreach ($j['Items'] ?? [] as $it) {
+                    if ($norm($it['Name'] ?? '') === $norm($name) && ($year === '' || (string)($it['ProductionYear'] ?? '') === $year)
+                        && !empty($it['ImageTags']['Primary']) && preg_match('/^[0-9a-f]{32}$/', (string)($it['Id'] ?? ''))) {
+                        $found = 'jf/' . $it['Id'] . '/Primary/' . $it['ImageTags']['Primary'];
+                        break;
+                    }
+                }
+            } else {
+                $mc = $this->PlexJson('/search?query=' . rawurlencode($name), 3);
+                foreach ($mc['Metadata'] ?? [] as $m) {
+                    $ok = $ep !== '' ? (($m['type'] ?? '') === 'show' && $norm($m['title'] ?? '') === $norm($name))
+                        : (in_array($m['type'] ?? '', ['movie', 'show'], true) && $norm($m['title'] ?? '') === $norm($name) && ($year === '' || (string)($m['year'] ?? '') === $year));
+                    if ($ok && preg_match('#^/library/metadata/\d+/thumb/\d+$#', (string)($m['thumb'] ?? ''))) {
+                        $found = (string)$m['thumb'];
+                        break;
+                    }
+                }
+            }
+            $this->UseServer(0);
+            if ($found !== '') {
+                return $srv . '|' . $found;
+            }
+        }
+        return '';
+    }
+
+    /** [name, year, episode „S01E02 · title“] of a history title */
+    private function TitleParts(string $t): array
+    {
+        if (preg_match('/^(.*?) – (S\d+E\d+) – (.*)$/u', $t, $m)) {
+            return [$m[1], '', $m[2] . ' · ' . $m[3]];
+        }
+        if (preg_match('/^(.*) \((\d{4})\)$/u', $t, $m)) {
+            return [$m[1], $m[2], ''];
+        }
+        return [$t, '', ''];
+    }
+
+    /** Display name of a user (aliases „login=Name“) */
+    private function UserName(string $user): string
+    {
+        foreach (preg_split('/[,;\n]+/', $this->ReadPropertyString('UserAliases')) ?: [] as $pair) {
+            $p = array_map('trim', explode('=', $pair, 2));
+            if (count($p) === 2 && $p[0] !== '' && strcasecmp($p[0], $user) === 0) {
+                return $p[1];
+            }
+        }
+        return $user;
+    }
+
+    private function IsKid(string $user): bool
+    {
+        $name = $this->UserName($user);
+        foreach (preg_split('/[,;]+/', $this->ReadPropertyString('KidsUsers')) ?: [] as $k) {
+            $k = trim($k);
+            if ($k !== '' && (strcasecmp($k, $name) === 0 || strcasecmp($k, $user) === 0)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function HistoryDuration(int $sec): string
+    {
+        $min = intdiv(max(0, $sec), 60);
+        return $min >= 60 ? sprintf('%d:%02d h', intdiv($min, 60), $min % 60) : $min . ' min';
+    }
+
+    /** History as cards with covers, kids' screen time per day (◀ ▶), TV apps per day as chips. Colours follow the visualisation. */
+    private function HistoryHtml(array $list, int $kMin, int $now, array $kDays): string
+    {
+        $esc = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $wd = array_map(fn($d) => $this->Translate($d), ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+        $appColors = ['jellyfin' => '#7b5cd6', 'netflix' => '#c4161c', 'prime' => '#1f8fd6', 'amazon' => '#1f8fd6', 'disney' => '#1c3fa8',
+            'youtube' => '#d62a2a', 'live' => '#2f8f6a', 'tv' => '#2f8f6a', 'hdmi' => '#56606b', 'plex' => '#c98a0b'];
+        $txt = 'var(--content-color,#e6eef5)';
+        $soft = 'color-mix(in srgb,var(--content-color,#e6eef5) 62%,var(--card-color,#1b1f24))';
+        $line = 'color-mix(in srgb,var(--content-color,#e6eef5) 12%,var(--card-color,#1b1f24))';
+        $area = 'color-mix(in srgb,var(--content-color,#e6eef5) 6%,var(--card-color,#1b1f24))';
+        $hook = $this->HookPath();
+        $kids = trim($this->ReadPropertyString('KidsUsers')) !== '';
+        $limit = $this->ReadPropertyInteger('KidsLimit');
+        $css = '<style>'
+            . '.vl{font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:' . $txt . '}.vl *{box-sizing:border-box}'
+            . '.vl .kz{display:flex;align-items:center;gap:16px;padding:12px 14px;border-radius:12px;background:' . $area . ';margin-bottom:6px}'
+            . '.vl .kz b{font-size:30px;font-weight:700;line-height:1}.vl .kz small{font-size:14px;color:' . $soft . '}'
+            . '.vl .kz button{flex-shrink:0;width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;font-size:18px;background:' . $line . ';color:' . $txt . '}'
+            . '.vl .kz button:disabled{opacity:.3;cursor:default}.vl .kt{flex:1;min-width:0}'
+            . '.vl .kti{font-size:14px;color:' . $soft . ';margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+            . '.vl .bar{flex:1;height:10px;border-radius:5px;background:' . $line . ';overflow:hidden}.vl .bar i{display:block;height:100%;border-radius:5px}'
+            . '.vl .tag{display:flex;justify-content:space-between;align-items:baseline;margin:18px 2px 8px;padding-bottom:4px;border-bottom:1px solid ' . $line . '}'
+            . '.vl .tag b{font-size:17px}.vl .tag span{font-size:14px;color:' . $soft . '}'
+            . '.vl .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}'
+            . '.vl details{border-radius:12px;background:' . $area . '}.vl details[open]{background:' . $line . '}'
+            . '.vl summary{list-style:none;cursor:pointer;display:flex;gap:12px;padding:8px;align-items:center}.vl summary::-webkit-details-marker{display:none}'
+            . '.vl .cv{position:relative;width:60px;height:90px;flex-shrink:0;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.45)}'
+            . '.vl .cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}'
+            . '.vl .tx{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}'
+            . '.vl .ti{font-size:17px;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.vl .ti em{font-style:normal;font-weight:400;color:' . $soft . '}'
+            . '.vl .fo{font-size:14px;color:' . $soft . ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vl .me{font-size:14px;color:' . $soft . '}'
+            . '.vl .ch{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}.vl .c{font-size:14px;line-height:1;padding:4px 8px;border-radius:20px;white-space:nowrap;border:1px solid currentColor}'
+            . '.vl .d{padding:2px 12px 10px 84px;font-size:14px;color:' . $soft . '}'
+            . '.vl .apps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}'
+            . '.vl .ap{display:flex;align-items:center;gap:7px;font-size:14px;padding:5px 10px 5px 5px;border-radius:20px;background:' . $area . ';color:' . $soft . '}'
+            . '.vl .ap i{width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-weight:700;font-size:13px}'
+            . '.vl .lv{color:#80e3ba}.vl .lv:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#80e3ba;margin-right:5px;animation:vlp 1.6s infinite}'
+            . '@keyframes vlp{50%{opacity:.25}}</style>';
+        $html = $css . '<div class="vl">';
+        if ($kids) {
+            $grenze = $limit > 0 ? $limit : 120;
+            $oldest = $kDays !== [] ? min(array_keys($kDays)) : date('Y-m-d');
+            $fields = '';
+            $n = 0;
+            for ($t0 = strtotime('today'); $n < 60 && date('Y-m-d', $t0) >= $oldest; $t0 = strtotime('-1 day', $t0), $n++) {
+                $d = date('Y-m-d', $t0);
+                $m = $n === 0 ? $kMin : (int)($kDays[$d]['m'] ?? 0);
+                $f = $limit > 0 && $m >= $grenze ? '#ff6b6b' : ($limit > 0 && $m >= $grenze * 0.75 ? '#ffd08b' : '#80e3ba');
+                $label = $n === 0 ? $this->Translate('today') : ($n === 1 ? $this->Translate('yesterday') : $wd[(int)date('w', $t0)] . ' ' . date('d.m.', $t0));
+                $titles = implode(' · ', array_map($esc, (array)($kDays[$d]['t'] ?? [])));
+                $fields .= '<div class="kt" data-i="' . $n . '"' . ($n === 0 ? '' : ' style="display:none"') . '>'
+                    . '<div style="display:flex;align-items:center;gap:16px"><div style="min-width:150px"><small>' . $esc(sprintf($this->Translate('Kids\' screen time %s'), $label)) . '</small><br>'
+                    . '<b style="color:' . $f . '">' . $esc($this->MinutesText($m)) . '</b></div>'
+                    . '<div class="bar"><i style="width:' . min(100, (int)round($m / max(1, $grenze) * 100)) . '%;background:' . $f . '"></i></div>'
+                    . ($limit > 0 ? '<small>' . $esc(sprintf($this->Translate('limit %s'), $this->MinutesText($limit))) . '</small>' : '') . '</div>'
+                    . ($titles !== '' ? '<div class="kti">' . $titles . '</div>' : '') . '</div>';
+            }
+            $html .= '<div class="kz" id="vlkz"><button id="vlz">◀</button>' . $fields . '<button id="vlv">▶</button></div>'
+                . '<script>(function(){var k=document.getElementById("vlkz"),f=k.querySelectorAll(".kt"),z=document.getElementById("vlz"),v=document.getElementById("vlv");'
+                . 'var i=0;try{var w=/vlTag=(\d+)/.exec(window.name||"");if(w)i=Math.min(+w[1],f.length-1);}catch(e){}'
+                . 'function s(n){i=Math.max(0,Math.min(f.length-1,n));for(var j=0;j<f.length;j++)f[j].style.display=j===i?"":"none";'
+                . 'z.disabled=i>=f.length-1;v.disabled=i===0;try{window.name=(window.name||"").replace(/;?vlTag=\d+/,"")+";vlTag="+i;}catch(e){}}'
+                . 'z.onclick=function(){s(i+1)};v.onclick=function(){s(i-1)};s(i);})();</script>';
+        }
+        $groups = [];
+        foreach ($list as $i => $e) {
+            if ((string)($e['titel'] ?? '') !== '') {
+                $groups[date('Y-m-d', (int)$e['start'])][] = $i;
+            }
+        }
+        foreach ($groups as $day => $idx) {
+            $s0 = (int)$list[$idx[0]]['start'];
+            $label = $day === date('Y-m-d') ? $this->Translate('Today') : ($day === date('Y-m-d', strtotime('-1 day')) ? $this->Translate('Yesterday') : $wd[(int)date('w', $s0)] . ' ' . date('d.m.', $s0));
+            $cards = '';
+            $apps = '';
+            $sum = 0;
+            foreach ($idx as $i) {
+                $e = $list[$i];
+                $t = (string)$e['titel'];
+                $mode = (string)($e['modus'] ?? '');
+                $src = (string)($e['quelle'] ?? '');
+                if ($src === '') {
+                    $src = stripos($mode, 'App') === 0 ? 'App' : (stripos($mode, 'Jellyfin') !== false ? 'Jellyfin' : 'Plex');
+                }
+                if ($t === 'org.jellyfin.webos') {
+                    $t = 'Jellyfin';
+                }
+                $start = (int)$e['start'];
+                $end = (int)($e['zuletzt'] ?? $start);
+                $live = $i === 0 && $now - $end < 90;
+                $time = date('H:i', $start) . ($end - $start >= 60 ? '–' . date('H:i', $end) : '');
+                if ($src === 'App') {
+                    if ($t === 'com.webos.app.home') {
+                        continue;
+                    }
+                    $col = '#56606b';
+                    foreach ($appColors as $k => $c) {
+                        if (stripos($t, $k) !== false) {
+                            $col = $c;
+                            break;
+                        }
+                    }
+                    $apps .= '<span class="ap"><i style="background:' . $col . '">' . $esc(mb_strtoupper(mb_substr($t, 0, 1, 'UTF-8'), 'UTF-8')) . '</i>'
+                        . '<span style="color:' . $txt . '">' . $esc($t) . '</span>' . $time . ($live ? ' <span class="lv">' . $esc($this->Translate('now')) . '</span>' : '') . '</span>';
+                    continue;
+                }
+                $sum += max(0, $end - $start);
+                [$name, $year, $ep] = $this->TitleParts($t);
+                $user = $this->UserName((string)($e['benutzer'] ?? ''));
+                $kid = $this->IsKid((string)($e['benutzer'] ?? ''));
+                $sc = $src === 'Jellyfin' ? '#9b7cf0' : '#e5a00d';
+                $direct = $mode === '' || stripos($mode, 'Direct') === 0;
+                $lang = (string)($e['sprache'] ?? '');
+                $cover = '';
+                if (preg_match('#^([01])\|(/library/metadata/\d+/(?:thumb|art)/\d+|jf/[0-9a-f]{32}/Primary/[0-9a-f]+)$#', (string)($e['bild'] ?? ''), $bm)) {
+                    $cover = '<img loading="lazy" alt="" src="' . $esc($hook) . '?' . ($bm[1] === '1' ? 's=1&amp;' : '') . 'a=img&amp;p=' . rawurlencode($bm[2]) . '" onerror="this.remove()">';
+                } elseif (preg_match('#^[23]\|(https://(?:upload|thumb)\.wikimedia\.org/[A-Za-z0-9/._%()\-,!~]+|https://image\.tmdb\.org/t/p/w342/[A-Za-z0-9]+\.(?:jpg|png))$#', (string)($e['bild'] ?? ''), $bm)) {
+                    $cover = '<img loading="lazy" alt="" referrerpolicy="no-referrer" src="' . $esc($bm[1]) . '" onerror="this.remove()">';
+                }
+                $cards .= '<details><summary><div class="cv" style="background:linear-gradient(150deg,' . $sc . ',color-mix(in srgb,' . $sc . ' 35%,#000))">'
+                    . $esc(mb_strtoupper(mb_substr($name, 0, 1, 'UTF-8'), 'UTF-8')) . $cover . '</div>'
+                    . '<div class="tx"><div class="ti">' . $esc($name) . ($year !== '' ? ' <em>' . $year . '</em>' : '') . '</div>'
+                    . ($ep !== '' ? '<div class="fo">' . $esc($ep) . '</div>' : '')
+                    . '<div class="me">' . $time . ($end - $start >= 60 ? ' · ' . $this->HistoryDuration($end - $start) : '') . '</div><div class="ch">'
+                    . ($live ? '<span class="c lv" style="border-color:transparent;padding-left:0">' . $esc($this->Translate('playing')) . '</span>' : '')
+                    . ($user !== '' ? '<span class="c" style="color:' . ($kid ? '#7fd3ff' : $txt) . '">' . $esc($user) . '</span>' : '')
+                    . '<span class="c" style="color:' . $sc . '">' . $esc($src) . '</span>'
+                    . ($direct ? '' : '<span class="c" style="color:#ffd08b">' . $esc($this->Translate('Transcode')) . '</span>')
+                    . '</div></div></summary>'
+                    . '<div class="d">' . $esc($this->Translate('Audio')) . ': ' . $esc($lang !== '' ? $lang : '–') . ' · ' . $esc($this->Translate('Video')) . ': ' . $esc(($e['video'] ?? '') !== '' ? $e['video'] : '–')
+                    . ' · ' . $esc($mode !== '' ? $this->Translate($mode) : 'Direct Play') . '</div></details>';
+            }
+            $html .= '<div class="tag"><b>' . $esc($label) . '</b><span>' . ($sum >= 60 ? $esc(sprintf($this->Translate('movies/series %s'), $this->HistoryDuration($sum))) : '') . '</span></div>'
+                . ($cards !== '' ? '<div class="grid">' . $cards . '</div>' : '') . ($apps !== '' ? '<div class="apps">' . $apps . '</div>' : '');
+        }
+        if ($groups === []) {
+            $html .= '<div style="padding:8px;color:' . $soft . '">' . $esc($this->Translate('Nothing recorded yet.')) . '</div>';
+        }
+        return $html . '<div style="font-size:14px;color:' . $soft . ';margin-top:14px">' . $esc($this->Translate('Tap a card for audio/video details')) . '</div></div>';
     }
 
     /** Title playing on the selected player for the banner of the library page (null = nothing). */
