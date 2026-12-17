@@ -529,7 +529,7 @@ class PlexMediathek extends IPSModuleStrict
         if (!$ready && !$this->JF()) {
             $marker = '(' . $this->Translate('not advertised as player') . ')';
             if (str_ends_with((string)($this->FindPlayers()[$this->P('PlayerID')] ?? ''), $marker)) {
-                $lines[] = $this->Translate('This device does not allow remote control: update the Plex app on the device (Fire TV: version 9.26 or newer), enable „Advertise as player“ in its settings (usually Settings › Advanced), restart the app and reopen this form.');
+                $lines[] = $this->Translate('This device does not allow remote control: update the Plex app on the device to the current version, enable „Advertise as player“ in its settings (usually Settings › Advanced), restart the app and reopen this form.');
             }
         }
         $lines[] = $this->Translate('Page') . ': http://<symcon>:3777' . $this->HookPath();

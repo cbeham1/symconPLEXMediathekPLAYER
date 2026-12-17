@@ -93,7 +93,7 @@ oder in deinem Router / NAS.
 - Änderst du das Plex-Passwort oder meldest dich „auf allen Geräten ab“, wird der Token ungültig – dann einfach neu holen.
 - Erscheint im Formular kein Player: Plex-App am Fernseher öffnen (gleiches Plex-Konto), Formular neu öffnen.
 - **Fire TV / Android TV fehlt oder steht als „nicht als Player angekündigt“ in der Liste:** in der Plex-App auf dem Gerät
-  aktualisieren (Fire TV: ab Version 9.26 – ältere Versionen melden sich nicht als Player) und in ihren Einstellungen (meist
+  auf die aktuelle Version bringen (ältere Fire-TV-Versionen meldeten sich nicht als Player) und in ihren Einstellungen (meist
   Einstellungen → Erweitert) **„Advertise as player“** einschalten (deutsche Bezeichnung je nach App-Version), App neu starten
   und offen lassen, Formular neu öffnen.
   Läuft der Plex-Server in Docker, Netzwerkmodus `host` verwenden, sonst findet er die Player im LAN nicht.

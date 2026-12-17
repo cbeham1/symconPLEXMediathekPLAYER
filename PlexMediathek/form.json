@@ -76,7 +76,7 @@
         },
         {
             "type": "Label",
-            "caption": "Device missing or marked „not advertised as player“ (e.g. Fire TV, Android TV)? Update the Plex app (Fire TV: version 9.26 or newer), enable „Advertise as player“ in its settings (usually Settings › Advanced), keep the app open and reopen this form."
+            "caption": "Device missing or marked „not advertised as player“ (e.g. Fire TV, Android TV)? Update the Plex app to the current version, enable „Advertise as player“ in its settings (usually Settings › Advanced), keep the app open and reopen this form."
         },
         {
             "type": "ValidationTextBox",

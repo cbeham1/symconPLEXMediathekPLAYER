@@ -84,7 +84,7 @@ Plex password or sign out “of all devices”, the token becomes invalid – ju
 form, open the Plex app on the TV (same Plex account) and reopen the form.
 
 **Fire TV / Android TV missing or listed as “not advertised as player”:** in the Plex app on the device enable
-**“Advertise as player”** (usually settings → advanced; Fire TV: update the Plex app to version 9.26 or newer, older versions do not
+**“Advertise as player”** (usually settings → advanced; Fire TV: update the Plex app to the current version, older versions did not
 advertise as player), restart the app, keep it open and reopen the form. If the Plex server runs
 in Docker, use network mode `host`, otherwise it cannot discover players in the LAN. The field **“Player ID entered
 manually”** takes a player identifier directly (overrides the list), e.g. the `machineIdentifier` from
