@@ -93,6 +93,22 @@ server in Docker) but the player is online at plex.tv, the library controls it *
 button **“Player diagnosis (for support)”** lists the players known to the server and the Plex account – without token.
 **Time limit for loading a library** (default 20 s) can be raised for very large libraries.
 
+## Display (from 1.6)
+
+Everything under **Display** in the instance:
+
+| Setting | Values |
+|---|---|
+| Header | **Compact** or **banner of the title playing** (scene, poster, progress, end time, large pause/stop buttons; compact when nothing plays) |
+| Default view | Covers · Small covers · Large covers · List · Shelves (continue watching, recently added, not yet watched, all titles) |
+| Views offered | view buttons in the tile; the choice is kept per device |
+| Navigation | Scroll · **Pages** (as many titles as fit into the tile; arrows ‹ ›, swipe, mouse wheel, keys ← →) · **Pages + A–Z bar** (when sorted A–Z) |
+| Colour scheme | Plex gold · accent colour of the visualisation (if readable, otherwise gold) · Jellyfin · Light |
+
+**Tile “Now playing” – picture when nothing plays:** New in the library (fan of the 5 newest posters) · movie tip (scene of a
+title not yet watched, changes every 30 min) · cinema curtain · quiet TV with clock. Own views for “server not reachable” and
+“title from a protected library”. Only libraries without PIN are used.
+
 ## Switching on the TV
 
 | Option | Needs | Starting the Plex app |

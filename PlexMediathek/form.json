@@ -307,6 +307,61 @@
                     ]
                 },
                 {
+                    "type": "Select",
+                    "name": "HeaderStyle",
+                    "caption": "Header",
+                    "options": [
+                        { "caption": "Compact", "value": 0 },
+                        { "caption": "Banner of the title playing (compact when nothing plays)", "value": 1 }
+                    ]
+                },
+                {
+                    "type": "Select",
+                    "name": "ViewDefault",
+                    "caption": "Default view",
+                    "options": [
+                        { "caption": "Covers", "value": "c" },
+                        { "caption": "Small covers", "value": "s" },
+                        { "caption": "Large covers", "value": "l" },
+                        { "caption": "List", "value": "li" },
+                        { "caption": "Shelves", "value": "r" }
+                    ]
+                },
+                {
+                    "type": "Label",
+                    "caption": "Views offered in the tile (covers always):"
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        { "type": "CheckBox", "name": "ViewSmall", "caption": "Small covers" },
+                        { "type": "CheckBox", "name": "ViewLarge", "caption": "Large covers" },
+                        { "type": "CheckBox", "name": "ViewList", "caption": "List" },
+                        { "type": "CheckBox", "name": "ViewShelves", "caption": "Shelves" }
+                    ]
+                },
+                {
+                    "type": "Select",
+                    "name": "Navigation",
+                    "caption": "Navigation",
+                    "options": [
+                        { "caption": "Scroll", "value": 0 },
+                        { "caption": "Pages (arrows, swipe)", "value": 1 },
+                        { "caption": "Pages + A–Z bar", "value": 2 }
+                    ]
+                },
+                {
+                    "type": "Select",
+                    "name": "ColorScheme",
+                    "caption": "Colour scheme",
+                    "options": [
+                        { "caption": "Plex gold", "value": 0 },
+                        { "caption": "Accent colour of the visualisation", "value": 1 },
+                        { "caption": "Jellyfin", "value": 2 },
+                        { "caption": "Light", "value": 3 }
+                    ]
+                },
+                {
                     "type": "NumberSpinner",
                     "name": "ListTimeout",
                     "caption": "Time limit for loading a library",
@@ -343,6 +398,17 @@
                             "type": "CheckBox",
                             "name": "NowPlayingTile",
                             "caption": "Tile „Now playing“ (HTML box variable: poster, title, progress, end time)"
+                        },
+                        {
+                            "type": "Select",
+                            "name": "IdleStyle",
+                            "caption": "Picture when nothing plays",
+                            "options": [
+                                { "caption": "New in the library (posters)", "value": 0 },
+                                { "caption": "Movie tip (scene, not yet watched)", "value": 1 },
+                                { "caption": "Cinema curtain", "value": 2 },
+                                { "caption": "Quiet TV with clock", "value": 3 }
+                            ]
                         },
                         {
                             "type": "NumberSpinner",

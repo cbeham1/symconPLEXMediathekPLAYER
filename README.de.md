@@ -104,6 +104,22 @@ oder in deinem Router / NAS.
 - Knopf **„Player-Diagnose (für Support)“** zeigt, welche Player Server und Plex-Konto kennen – ohne Token, für Forenfragen.
 - **Zeitlimit zum Laden einer Bibliothek** (Standard 20 s) unter den Anzeige-Einstellungen; bei sehr großen Bibliotheken erhöhen.
 
+## Darstellung (ab 1.6)
+
+Alles unter **Anzeige** in der Instanz:
+
+| Einstellung | Werte |
+|---|---|
+| Kopfbereich | **Kompakt** oder **Banner des laufenden Titels** (Szenenbild, Poster, Fortschritt, Endzeit, große Pause/Stopp-Knöpfe; kompakt, wenn nichts läuft) |
+| Standard-Darstellung | Cover · Cover klein · Cover groß · Liste · Regale (Weiterschauen, Neu hinzugefügt, Noch nicht gesehen, Alle Titel) |
+| Angebotene Darstellungen | Ansichtsknöpfe in der Kachel; die Wahl bleibt je Gerät |
+| Navigation | Scrollen · **Blättern** (so viele Titel, wie in die Kachel passen; Pfeile ‹ ›, Wischen, Mausrad, Tasten ← →) · **Blättern + A–Z-Leiste** (bei Sortierung A–Z) |
+| Farbschema | Plex-Gold · Akzentfarbe der Visualisierung (falls lesbar, sonst Gold) · Jellyfin · Hell |
+
+**Kachel „Jetzt läuft“ – Ruhebild, wenn nichts läuft:** Neu in der Mediathek (Fächer der 5 neuesten Poster) ·
+Filmtipp (Szenenbild eines noch nicht gesehenen Titels, wechselt alle 30 min) · Kino-Vorhang · Ruhiger Fernseher mit Uhr.
+Eigene Ansichten für „Server nicht erreichbar“ und „Titel aus geschützter Bibliothek“. Es werden nur Bibliotheken ohne PIN verwendet.
+
 ## Fernseher einschalten
 
 | Variante | Braucht | Plex-App starten |

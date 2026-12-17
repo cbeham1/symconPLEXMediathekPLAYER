@@ -67,6 +67,15 @@ class PlexMediathek extends IPSModuleStrict
         // Display
         $this->RegisterPropertyString('HookPath', '/hook/plexmediathek');
         $this->RegisterPropertyString('DefaultSort', 't');
+        $this->RegisterPropertyInteger('HeaderStyle', 0);           // 0 compact, 1 banner of the title playing
+        $this->RegisterPropertyString('ViewDefault', 'c');          // c covers, s small covers, l large covers, li list, r shelves
+        $this->RegisterPropertyBoolean('ViewSmall', true);
+        $this->RegisterPropertyBoolean('ViewLarge', true);
+        $this->RegisterPropertyBoolean('ViewList', true);
+        $this->RegisterPropertyBoolean('ViewShelves', true);
+        $this->RegisterPropertyInteger('Navigation', 2);            // 0 scroll, 1 pages, 2 pages + A–Z bar
+        $this->RegisterPropertyInteger('ColorScheme', 0);           // 0 Plex gold, 1 accent of the visualisation, 2 Jellyfin, 3 light
+        $this->RegisterPropertyInteger('IdleStyle', 0);             // "Now playing" when idle: 0 new titles, 1 movie tip, 2 cinema curtain, 3 quiet TV
         $this->RegisterPropertyInteger('ListTimeout', 20);          // s, loading a whole library (large libraries are slow)
         $this->RegisterPropertyInteger('CoverHour', 4);
         $this->RegisterPropertyBoolean('HTMLBox', false);
@@ -888,6 +897,9 @@ class PlexMediathek extends IPSModuleStrict
                 $s = json_decode($this->ReadAttributeString('State'), true) ?: [];
                 $s += ['text' => '', 'busy' => false];
                 $s['tv'] = $this->PowerState();
+                if ($this->ReadPropertyInteger('HeaderStyle') === 1) {
+                    $s['np'] = $this->NowBanner();
+                }
                 echo json_encode($s, JSON_UNESCAPED_UNICODE);
                 return;
         }
@@ -2477,9 +2489,6 @@ class PlexMediathek extends IPSModuleStrict
     private function NowPlayingHtml(): string
     {
         $esc = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $small = static fn(string $icon, string $text) => '<div style="font:15px Segoe UI,Arial,sans-serif;color:#e6eef5;display:flex;align-items:center;gap:12px;padding:6px 2px">'
-            . '<div style="width:44px;height:44px;border-radius:8px;background:#2a3542;display:flex;align-items:center;justify-content:center;font-size:22px">' . $icon . '</div>'
-            . '<div>' . $text . '</div></div>';
         $mc = $this->JF() ? null : $this->PlexJson('/status/sessions');
         $i = $mc !== null ? $this->NowPlayingPlex($mc) : null;
         if ($i === null) {
@@ -2493,12 +2502,12 @@ class PlexMediathek extends IPSModuleStrict
             $this->UseServer(0);
         }
         if ($i === null) {
-            return $mc === null && $this->JF() === false ? $small('⚠', $esc($this->Translate('Plex server not reachable'))) : $small('📺', $esc($this->Translate('Nothing playing')));
+            return $this->IdleHtml($mc === null && $this->JF() === false ? 'err' : 'idle', '');
         }
         $stateText = ['playing' => '▶ ' . $this->Translate('Playing'), 'paused' => '⏸ ' . $this->Translate('Paused'),
             'buffering' => '⏳ ' . $this->Translate('Loading')][$i['state']] ?? $esc($i['state']);
         if (!empty($i['locked'])) {
-            return $small('🔒', $esc($this->Translate('A title from a protected library')) . ' · ' . $stateText);
+            return $this->IdleHtml('lock', $stateText);
         }
         $pos = $i['pos'];
         $dur = $i['dur'];
@@ -2534,14 +2543,196 @@ class PlexMediathek extends IPSModuleStrict
             . ($i['user'] !== '' ? '<span>👤 ' . $esc($i['user']) . '</span>' : '') . ($i['audio'] !== '' ? '<span>🔊 ' . $esc($i['audio']) . '</span>' : '')
             . ($i['video'] !== '' ? '<span>🖥 ' . $esc($i['video']) . '</span>' : '') . '</div>'
             . ($summary !== '' ? '<div style="font-size:clamp(13px,1vw,15px);line-height:1.5;color:#c3ced8;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden">' . $esc($summary) . '</div>' : '')
-            . '<div style="margin-top:auto;padding-top:6px"><div style="height:10px;border-radius:5px;background:rgba(255,255,255,.14);overflow:hidden"><div style="width:' . $pct . '%;height:100%;border-radius:5px;background:linear-gradient(90deg,#3fb68b,#7fe0bd)"></div></div>'
+            . '<div style="margin-top:auto;padding-top:6px"><div style="height:10px;border-radius:5px;background:rgba(255,255,255,.14);overflow:hidden"><div style="width:' . $pct . '%;height:100%;border-radius:5px;background:linear-gradient(90deg,#e5a00d,#f7c75a)"></div></div>'
             . '<div style="display:flex;justify-content:space-between;font-size:clamp(12px,.95vw,15px);color:#aebdcb;margin-top:6px"><span>' . $this->Clock($pos) . ' / ' . $this->Clock($dur) . '</span>'
             . '<span style="color:#eef3f8;font-weight:600">' . $esc($end) . '</span></div></div>'
             . '</div></div></div>';
     }
 
+    /** Title playing on the selected player for the banner of the library page (null = nothing). */
+    private function NowBanner(): ?array
+    {
+        if ($this->JF()) {
+            $i = $this->NowPlayingJellyfin(false);
+        } else {
+            $mc = $this->PlexJson('/status/sessions');
+            $i = $mc !== null ? $this->NowPlayingPlex($mc, false) : null;
+        }
+        if ($i === null) {
+            return null;
+        }
+        if (!empty($i['locked'])) {
+            return ['locked' => true, 'state' => $i['state'], 't' => $this->Translate('A title from a protected library')];
+        }
+        return ['t' => $i['title'], 'sub' => $i['sub'], 'state' => $i['state'], 'pos' => $i['pos'], 'dur' => $i['dur'],
+            'th' => $i['th'] ?? '', 'ar' => $i['ar'] ?? '', 'meta' => implode(' · ', array_filter([$i['year'], $i['genres'], $this->Translate($i['mode'])]))];
+    }
+
+    /** Data for the idle picture (new titles, movie tip), kept 30 min. */
+    private function IdleData(int $style): array
+    {
+        $buf = json_decode($this->GetBuffer('Idle'), true);
+        if (is_array($buf) && ($buf['style'] ?? -1) === $style && ($buf['t'] ?? 0) > time() - 1800) {
+            return $buf;
+        }
+        $this->UseServer(0);
+        $all = [];
+        foreach ($this->Sections() as $sec) {
+            if ($sec['lock']) {
+                continue;
+            }
+            $stale = false;
+            foreach ($this->Items($sec['k'], $stale) as $x) {
+                $all[] = $x;
+            }
+        }
+        $week = time() - 7 * 86400;
+        $d = ['t' => time(), 'style' => $style, 'new' => count(array_filter($all, static fn($x) => ($x['a'] ?? 0) > $week)), 'posters' => [], 'tip' => null];
+        if ($style === 0) {
+            usort($all, static fn($a, $b) => ($b['a'] ?? 0) <=> ($a['a'] ?? 0));
+            foreach ($all as $x) {
+                $img = $this->IdleImage((string)($x['th'] ?? ''), false);
+                if ($img !== '') {
+                    $d['posters'][] = $img;
+                }
+                if (count($d['posters']) >= 5) {
+                    break;
+                }
+            }
+        } elseif ($style === 1) {
+            $open = array_values(array_filter($all, static fn($x) => ($x['ar'] ?? '') !== ''
+                && (($x['typ'] ?? '') === 'show' ? ($x['nv'] ?? 0) === 0 : ($x['v'] ?? 0) === 0 && ($x['o'] ?? 0) === 0)));
+            if ($open === []) {
+                $open = array_values(array_filter($all, static fn($x) => ($x['ar'] ?? '') !== ''));
+            }
+            for ($try = 0; $try < 5 && $open !== [] && $d['tip'] === null; $try++) {
+                $x = $open[random_int(0, count($open) - 1)];
+                $art = $this->IdleImage((string)$x['ar'], true);
+                if ($art !== '') {
+                    $d['tip'] = ['t' => $x['t'], 'y' => $x['y'] ?? 0, 'd' => $x['d'] ?? 0, 'fsk' => $x['fsk'] ?? null, 'r' => $x['r'] ?? null,
+                        's' => mb_substr((string)($x['s'] ?? ''), 0, 260), 'art' => $art, 'show' => ($x['typ'] ?? '') === 'show', 'st' => $x['st'] ?? 0];
+                }
+            }
+        }
+        $this->SetBuffer('Idle', (string)json_encode($d));
+        return $d;
+    }
+
+    /** Poster / background of a library entry as data URI (Plex path or jf/<id>/…). */
+    private function IdleImage(string $path, bool $background): string
+    {
+        if (preg_match('#^jf/([0-9a-f]{32})/#', $path, $m)) {
+            return $this->JellyfinImage(rtrim($this->P('ServerURL'), '/'), trim($this->P('Token')), $m[1], $background);
+        }
+        return $this->ImageData($path, $background);
+    }
+
+    /** "Now playing" tile when nothing plays ('idle'), the server is not reachable ('err') or a protected title plays ('lock'). */
+    private function IdleHtml(string $z, string $stateText): string
+    {
+        $esc = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $style = max(0, min(3, $this->ReadPropertyInteger('IdleStyle')));
+        $d = $z === 'err' ? (json_decode($this->GetBuffer('Idle'), true) ?: ['new' => 0, 'posters' => [], 'tip' => null]) : $this->IdleData($style);
+        $jf = $this->ReadPropertyInteger('ServerType') === 1;
+        $logo = $jf
+            ? '<svg viewBox="0 0 92 32" style="height:clamp(20px,2vw,28px)"><defs><linearGradient id="pmtjg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#aa5cc3"/><stop offset="1" stop-color="#00a4dc"/></linearGradient></defs><text x="0" y="24" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" fill="url(#pmtjg)">jellyfin</text></svg>'
+            : '<svg viewBox="0 0 66 32" style="height:clamp(20px,2vw,28px)"><text x="0" y="25" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="700" fill="#fff" letter-spacing="-.5">ple</text><polygon points="44,10.5 50.5,10.5 57,17.75 50.5,25 44,25 50.5,17.75" fill="#e5a00d"/><polygon points="53.8,14.2 57.5,10.5 64,10.5 57,17.75" fill="#fff"/><polygon points="57,17.75 64,25 57.5,25 53.8,21.3" fill="#fff"/></svg>';
+        $tvName = $this->PlayerName();
+        $power = $this->PowerState();
+        $server = trim($this->ReadPropertyString('ServerTitle')) ?: ($this->ServerInfo()['name'] ?? $this->Srv());
+        $chip = static fn(string $dot, string $t, string $extra = '') => '<span class="pmt-chip"' . $extra . '>' . ($dot !== '' ? '<i style="background:' . $dot . '"></i>' : '') . $t . '</span>';
+        $chips = $chip($power === true ? '#3fb950' : '#5a6b7b', $esc($tvName . ' · ' . $this->Translate($power === true ? 'on' : ($power === false ? 'off' : 'ready'))))
+            . ($z === 'err' ? $chip('#ff5a4f', $esc(sprintf($this->Translate('%s not reachable'), $server)), ' style="border-color:#ff5a4f66;color:#ffb4ad"')
+                : $chip('#3fb950', $esc(sprintf($this->Translate('%s ready'), $server))))
+            . ($z !== 'err' && ($d['new'] ?? 0) > 0 ? $chip('', '✦ ' . $esc(sprintf($this->Translate('%d new titles this week'), $d['new']))) : '');
+        $h = (int)date('G');
+        $greet = $this->Translate($h < 11 ? 'Good morning' : ($h < 17 ? 'Good afternoon' : ($h < 22 ? 'Good evening' : 'Good night')))
+            . ($h >= 17 && $h < 22 ? ' – ' . $this->Translate('time for a movie?') : '');
+        $head = $z === 'err' ? $this->Translate('The library is taking a break') : ($z === 'lock' ? $this->Translate('A title from a protected library is playing') : $greet);
+        $sub = $z === 'err' ? $this->Translate('The media server does not answer.') : ($z === 'lock' ? $stateText . ' · ' . $this->Translate('details are protected by PIN')
+            : sprintf($this->Translate('Nothing is playing on %s right now.'), $tvName));
+        $css = '<style>.pmt{position:relative;height:100%;min-height:190px;border-radius:14px;overflow:hidden;color:#eef3f8;font-family:Segoe UI,Arial,sans-serif;box-sizing:border-box}'
+            . '.pmt *{box-sizing:border-box}.pmt-h{font-size:clamp(19px,2.2vw,34px);font-weight:700;line-height:1.15;letter-spacing:-.01em}'
+            . '.pmt-u{font-size:clamp(13px,1.1vw,16px);color:#b6c3cf}.pmt-cs{display:flex;gap:8px;flex-wrap:wrap}'
+            . '.pmt-chip{display:inline-flex;align-items:center;gap:7px;font-size:clamp(12px,1vw,14px);padding:4px 11px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff1f;color:#d3dde6;white-space:nowrap}'
+            . '.pmt-chip i{width:8px;height:8px;border-radius:50%;display:inline-block}'
+            . '.pmt-film{position:absolute;left:0;right:0;bottom:0;height:16px;background:#05080bdd;background-image:repeating-linear-gradient(90deg,transparent 0 10px,#ffffff2a 10px 20px,transparent 20px 30px);background-size:30px 6px;background-repeat:repeat-x;background-position:0 5px}'
+            . '@keyframes pmtkb{from{transform:scale(1) translate(0,0)}to{transform:scale(1.12) translate(-3%,-2%)}}@keyframes pmtbl{50%{opacity:.25}}</style>';
+        $text = '<div style="display:flex;flex-direction:column;gap:10px;min-width:0">' . $logo . '<div class="pmt-h">' . $esc($head) . '</div><div class="pmt-u">' . $esc($sub) . '</div><div class="pmt-cs">' . $chips . '</div></div>';
+        $pad = 'padding:clamp(14px,1.6vw,26px)';
+
+        if ($style === 1 && $z === 'idle' && is_array($d['tip'] ?? null)) {
+            $t = $d['tip'];
+            $meta = [];
+            if ($t['y']) {
+                $meta[] = $chip('', (string)$t['y']);
+            }
+            if ($t['show'] && $t['st']) {
+                $meta[] = $chip('', $esc($t['st'] . ' ' . $this->Translate($t['st'] == 1 ? 'season' : 'seasons')));
+            } elseif ($t['d']) {
+                $meta[] = $chip('', $esc($this->MinutesText((int)$t['d'])));
+            }
+            if ($t['r']) {
+                $meta[] = $chip('', '★ ' . $t['r']);
+            }
+            if ($t['fsk'] !== null) {
+                $f = (int)$t['fsk'];
+                $meta[] = '<span class="pmt-chip" style="background:' . ($f <= 0 ? '#e6e6e6' : ($f <= 6 ? '#ffd200' : ($f <= 12 ? '#36b24a' : ($f <= 16 ? '#2f8ee0' : '#e5413a')))) . ';color:#111;border:0;font-weight:700">FSK ' . $f . '</span>';
+            }
+            return $css . '<div class="pmt" style="background:#0c1117">'
+                . '<div style="position:absolute;inset:-6%;background:url(' . $t['art'] . ') center/cover;animation:pmtkb 24s ease-in-out infinite alternate"></div>'
+                . '<div style="position:absolute;inset:0;background:linear-gradient(90deg,#0c1117f5 0%,#0c1117cc 42%,#0c111740 100%),linear-gradient(0deg,#0c1117 0%,#0c111700 55%)"></div>'
+                . '<div style="position:absolute;top:clamp(12px,1.4vw,20px);left:clamp(14px,1.6vw,26px);right:clamp(14px,1.6vw,26px);display:flex;justify-content:space-between;align-items:center;gap:10px">' . $logo . '<div class="pmt-cs">' . $chips . '</div></div>'
+                . '<div style="position:absolute;inset:0;' . $pad . ';display:flex;flex-direction:column;justify-content:flex-end;gap:8px;max-width:64%">'
+                . '<div style="color:#e5a00d;font-weight:700;letter-spacing:1.3px;font-size:11px">' . $esc(mb_strtoupper($this->Translate('Tip for today') . ' · ' . $this->Translate('not yet watched'))) . '</div>'
+                . '<div class="pmt-h">' . $esc($t['t']) . '</div><div class="pmt-cs">' . implode('', $meta) . '</div>'
+                . ($t['s'] !== '' ? '<div style="font-size:clamp(12px,1vw,14px);color:#c7d2db;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' . $esc($t['s']) . '</div>' : '')
+                . '</div></div>';
+        }
+        if ($style === 2) {
+            $sign = $z === 'err' ? $this->Translate('Performance cancelled') : ($z === 'lock' ? $this->Translate('Private screening') : $this->Translate('No show today'));
+            $line = $z === 'idle' ? sprintf($this->Translate('%s · ready when you are'), $tvName) : $sub;
+            $curtain = 'position:absolute;top:0;bottom:0;width:30%;background:repeating-linear-gradient(90deg,#5c0d17 0 14px,#7e1522 14px 26px,#4a0a12 26px 40px);box-shadow:inset -18px 0 30px #0009;border-radius:0 0 40% 0/0 0 12% 0';
+            return $css . '<div class="pmt" style="background:#14070a">'
+                . '<div style="' . $curtain . ';left:0"></div><div style="' . $curtain . ';right:0;transform:scaleX(-1)"></div>'
+                . '<div style="position:absolute;top:0;left:0;right:0;height:14%;background:repeating-linear-gradient(90deg,#6d1120 0 18px,#8b1a2a 18px 30px);box-shadow:0 6px 14px #000a;border-bottom:3px solid #c9a24a"></div>'
+                . '<div style="position:absolute;inset:14% 28% 0 28%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:radial-gradient(ellipse at 50% 30%,#ffe7a833,transparent 65%)">'
+                . '<div style="border:2px solid #c9a24a;border-radius:10px;padding:8px 18px;background:#1a0c08;box-shadow:0 0 0 4px #1a0c08,0 0 24px #e5a00d55">'
+                . '<div class="pmt-h" style="font-size:clamp(16px,1.7vw,26px);color:#ffe7a8;text-shadow:0 0 12px #e5a00d99">' . $esc($sign) . '</div>'
+                . '<div style="display:flex;gap:9px;justify-content:center;margin-top:6px">' . str_repeat('<i style="width:7px;height:7px;border-radius:50%;background:#ffd36b;box-shadow:0 0 8px #ffd36b;animation:pmtbl 1.6s infinite"></i><i style="width:7px;height:7px;border-radius:50%;background:#ffd36b;box-shadow:0 0 8px #ffd36b;animation:pmtbl 1.6s .8s infinite"></i>', 4) . '</div></div>'
+                . '<div class="pmt-u" style="color:#e9d3b0">' . $esc($line) . '</div>' . $logo . '</div></div>';
+        }
+        if ($style === 3) {
+            return $css . '<div class="pmt" style="background:radial-gradient(ellipse at 50% 120%,#1c3a55,#0c1117 65%)">'
+                . '<div style="position:absolute;inset:0;display:flex;align-items:center;gap:clamp(16px,3vw,44px);' . $pad . '">'
+                . '<svg viewBox="0 0 220 170" style="height:78%;max-height:190px;flex:none;filter:drop-shadow(0 0 18px #4fb0ef55)"><defs><linearGradient id="pmtsc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b3550"/><stop offset="1" stop-color="#0d1824"/></linearGradient></defs>'
+                . '<rect x="8" y="8" width="204" height="124" rx="12" fill="url(#pmtsc)" stroke="#4fb0ef" stroke-width="3"/><path d="M28 28 L90 28" stroke="#ffffff22" stroke-width="6" stroke-linecap="round"/>'
+                . '<g transform="translate(95,52)"><polygon points="0,0 14,0 30,18 14,36 0,36 16,18" fill="' . ($z === 'err' ? '#ff5a4f' : '#e5a00d') . '"/></g><rect x="96" y="134" width="28" height="14" fill="#4fb0ef"/><rect x="66" y="148" width="88" height="8" rx="4" fill="#4fb0ef"/></svg>'
+                . '<div style="display:flex;flex-direction:column;gap:10px;min-width:0"><div style="font-size:clamp(34px,4.6vw,68px);font-weight:300;letter-spacing:1px;line-height:1">' . date('H:i') . '</div>'
+                . '<div class="pmt-h" style="font-size:clamp(16px,1.6vw,24px)">' . $esc($head) . '</div><div class="pmt-cs">' . $chips . '</div></div></div></div>';
+        }
+        // style 0 (and fallback): new titles
+        $right = '';
+        if ($z === 'lock') {
+            $right = '<div style="flex:none;width:40%;display:flex;align-items:center;justify-content:center;font-size:64px;opacity:.85">🔒</div>';
+        } elseif (($d['posters'] ?? []) !== []) {
+            $rot = ['rotate(-10deg) translateY(10px)', 'rotate(-5deg) translateY(2px)', 'scale(1.12)', 'rotate(5deg) translateY(2px)', 'rotate(10deg) translateY(10px)'];
+            $z0 = [0, 1, 4, 3, 2];
+            $fan = '';
+            $n = count($d['posters']);
+            foreach ($d['posters'] as $i => $img) {
+                $k = $n < 5 ? $i + intdiv(5 - $n, 2) : $i;
+                $fan .= '<img src="' . $img . '" style="width:21%;margin:0 -2.4%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;box-shadow:0 10px 26px #000b;transform:' . $rot[$k] . ';position:relative;z-index:' . $z0[$k] . '">';
+            }
+            $right = '<div style="flex:none;width:46%;height:100%;position:relative"><div style="position:absolute;top:0;right:4px;color:#e5a00d;font-weight:700;letter-spacing:1.2px;font-size:11px">'
+                . $esc(mb_strtoupper($this->Translate('New in the library'))) . '</div><div style="position:absolute;inset:22px 0 18px 0;display:flex;justify-content:center;align-items:center">' . $fan . '</div></div>';
+        }
+        return $css . '<div class="pmt" style="background:radial-gradient(circle at 82% 18%,#e5a00d40,transparent 45%),radial-gradient(circle at 8% 95%,#00a4dc2e,transparent 50%),linear-gradient(135deg,#161e28,#0c1117)">'
+            . '<div style="position:absolute;inset:0;display:flex;gap:24px;align-items:center;' . $pad . '"><div style="flex:1;min-width:0">' . $text . '</div>' . $right . '</div><div class="pmt-film"></div></div>';
+    }
+
     /** Plex session on the selected player as display data (null = none). */
-    private function NowPlayingPlex(array $mc): ?array
+    private function NowPlayingPlex(array $mc, bool $images = true): ?array
     {
         $m = null;
         foreach ($mc['Metadata'] ?? [] as $s) {
@@ -2583,13 +2774,15 @@ class PlexMediathek extends IPSModuleStrict
             'audio'   => $this->AudioText((string)($audio['language'] ?? ''), (string)($audio['codec'] ?? ''), (int)($audio['channels'] ?? 0)),
             'video'   => trim(strtoupper((string)($media['videoCodec'] ?? '')) . ' ' . (ctype_digit($res) ? $res . 'p' : strtoupper($res))),
             'mode'    => $mode,
-            'poster'  => $this->ImageData((string)($episode ? ($m['grandparentThumb'] ?? $m['thumb'] ?? '') : ($m['thumb'] ?? '')), false),
-            'art'     => $this->ImageData((string)($m['art'] ?? $m['grandparentArt'] ?? ''), true),
+            'poster'  => $images ? $this->ImageData((string)($episode ? ($m['grandparentThumb'] ?? $m['thumb'] ?? '') : ($m['thumb'] ?? '')), false) : '',
+            'art'     => $images ? $this->ImageData((string)($m['art'] ?? $m['grandparentArt'] ?? ''), true) : '',
+            'th'      => (string)($episode ? ($m['grandparentThumb'] ?? $m['thumb'] ?? '') : ($m['thumb'] ?? '')),
+            'ar'      => (string)($m['art'] ?? $m['grandparentArt'] ?? ''),
         ];
     }
 
     /** Jellyfin session of the configured device as display data (null = none or not configured). */
-    private function NowPlayingJellyfin(): ?array
+    private function NowPlayingJellyfin(bool $images = true): ?array
     {
         $main = $this->JF();   // Jellyfin as media server: selected player; otherwise optional additional Jellyfin server
         $url = rtrim(trim($main ? $this->P('ServerURL') : $this->ReadPropertyString('JellyfinURL')), '/');
@@ -2650,8 +2843,13 @@ class PlexMediathek extends IPSModuleStrict
             'audio'   => $this->AudioText((string)($audio['Language'] ?? ''), (string)($audio['Codec'] ?? ''), (int)($audio['Channels'] ?? 0)),
             'video'   => trim(strtoupper((string)($vid['Codec'] ?? '')) . ($height >= 2000 ? ' 4K' : ($height > 0 ? ' ' . $height . 'p' : ''))),
             'mode'    => $method === 'Transcode' ? 'Transcode' : ($method === 'DirectStream' ? 'Direct Stream' : 'Direct Play'),
-            'poster'  => $this->JellyfinImage($url, $key, $image, false),
-            'art'     => $this->JellyfinImage($url, $key, $image, true),
+            'poster'  => $images ? $this->JellyfinImage($url, $key, $image, false) : '',
+            'art'     => $images ? $this->JellyfinImage($url, $key, $image, true) : '',
+            // paths for the hook image route (only when Jellyfin is a media server of this instance)
+            'th'      => $main ? ($episode ? (!empty($it['SeriesPrimaryImageTag']) ? 'jf/' . ($it['SeriesId'] ?? '') . '/Primary/' . $it['SeriesPrimaryImageTag'] : '')
+                : (!empty($it['ImageTags']['Primary']) ? 'jf/' . ($it['Id'] ?? '') . '/Primary/' . $it['ImageTags']['Primary'] : '')) : '',
+            'ar'      => $main ? (!empty($it['BackdropImageTags'][0]) ? 'jf/' . ($it['Id'] ?? '') . '/Backdrop/' . $it['BackdropImageTags'][0]
+                : (!empty($it['ParentBackdropImageTags'][0]) ? 'jf/' . ($it['ParentBackdropItemId'] ?? '') . '/Backdrop/' . $it['ParentBackdropImageTags'][0] : '')) : '',
         ];
     }
 
@@ -2816,7 +3014,9 @@ class PlexMediathek extends IPSModuleStrict
             'This category is protected.', 'Enter code', 'Enter security code', 'No connection', 'Play on TV', 'Resume', 'From the start',
             'Continue', 'Play', 'Season', 'Seasons', 'Episodes', 'watched', 'Genre', 'Director', 'Starring', 'at', 'remaining', 'titles',
             'No episodes', 'Loading episodes …', 'Command not received (Plex app open?)', 'TV on', 'TV off', 'Ready', 'Lock again',
-            'Library on %s with %s', 'Pause', 'Stop', 'Continue playback', 'server not responding – last list'];
+            'Library on %s with %s', 'Pause', 'Stop', 'Continue playback', 'server not responding – last list',
+            'Covers', 'Small covers', 'Large covers', 'List', 'Shelves', 'Continue watching', 'Recently added', 'All titles',
+            'Page %d / %d', 'Previous page', 'Next page', 'Duration', 'Playing on %s', 'Paused', 'Ends at %s', 'Not yet watched'];
         $l = [];
         foreach ($words as $w) {
             $l[$w] = $this->TS($w);
@@ -2830,6 +3030,13 @@ class PlexMediathek extends IPSModuleStrict
             'sek'   => $sections,
             'sort'  => $this->ReadPropertyString('DefaultSort'),
             'title' => sprintf($l['Library on %s with %s'], '<b>' . htmlspecialchars($server) . '</b>', '<b>' . htmlspecialchars($this->PlayerName()) . '</b>'),
+            'tv'    => $this->PlayerName(),
+            'hs'    => $this->ReadPropertyInteger('HeaderStyle'),
+            'vd'    => $this->ReadPropertyString('ViewDefault'),
+            'vo'    => array_keys(array_filter(['c' => true, 's' => $this->ReadPropertyBoolean('ViewSmall'), 'l' => $this->ReadPropertyBoolean('ViewLarge'),
+                'li' => $this->ReadPropertyBoolean('ViewList'), 'r' => $this->ReadPropertyBoolean('ViewShelves')])),
+            'nav'   => $this->ReadPropertyInteger('Navigation'),
+            'cs'    => $this->ReadPropertyInteger('ColorScheme'),
             'l'     => $l,
         ],JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
         return str_replace('/*CFG*/', 'var CFG=' . $cfg . ';', (string)file_get_contents(__DIR__ . '/page.html'));
