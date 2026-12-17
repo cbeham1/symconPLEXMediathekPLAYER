@@ -188,6 +188,14 @@ ADB is implemented in PHP inside the module – no additional program needed.
    (tick “Always allow from this computer”).
 3. HDMI-CEC switches the TV on together with the Fire TV. Enable “Advertise as player” in the Plex app (see above).
 
+## Remote control (from 2.2)
+
+Switch on **Remote control tile** under **Remote control** → HTML box variable “Remote control” (own tile). Power with status,
+input selection (LG, Sony, Roku), D-pad with OK, volume and channel (hold = repeat), back/home/mute/menu, rewind/play/pause/stop/fast
+forward and app buttons (Plex or Jellyfin first, then Netflix, Prime Video, YouTube, Disney+ – own list as `Name=App-ID; …`). Uses the
+built-in TV control (LG, Samsung, Sony, Roku, Fire TV / Android TV via ADB); with other players (e.g. Apple TV) the remote of the
+Plex / Jellyfin app while it is open.
+
 ## Announcements and messages
 
 - **Infodurchsagen** (announcement modules): the instance offers `PLEXMT_GetAnnouncement` and is found automatically.

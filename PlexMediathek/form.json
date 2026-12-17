@@ -611,6 +611,27 @@
         },
         {
             "type": "ExpansionPanel",
+            "caption": "Remote control",
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Remote control as its own tile (HTML box variable „Remote control“): power, input, arrows/OK, volume, channel, back/home/menu, playback and app buttons. Uses the built-in TV control (LG, Samsung, Sony, Roku, Fire TV / Android TV); with other players the remote of the Plex / Jellyfin app (app must be open)."
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "RemoteTile",
+                    "caption": "Remote control tile"
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "RemoteApps",
+                    "caption": "Own app buttons (empty = Netflix, Prime Video, YouTube, Disney+; else „Name=App-ID“ separated by ;)",
+                    "width": "600px"
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
             "caption": "History and kids' screen time",
             "items": [
                 {

@@ -86,7 +86,9 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterAttributeString('HistoryData', '[]');
         $this->RegisterAttributeString('KidsDays', '{}');
         $this->RegisterAttributeString('KidsNotified', '');
-        $this->RegisterAttributeString('AdbKey', '');             // "Now playing" when idle: 0 new titles, 1 movie tip, 2 cinema curtain, 3 quiet TV
+        $this->RegisterAttributeString('AdbKey', '');
+        $this->RegisterPropertyBoolean('RemoteTile', false);          // 2.2: remote control as HTML box variable
+        $this->RegisterPropertyString('RemoteApps', '');              // own app buttons „Name=ID“ per line             // "Now playing" when idle: 0 new titles, 1 movie tip, 2 cinema curtain, 3 quiet TV
         $this->RegisterPropertyInteger('ListTimeout', 20);          // s, loading a whole library (large libraries are slow)
         $this->RegisterPropertyInteger('CoverHour', 4);
         $this->RegisterPropertyBoolean('HTMLBox', false);
@@ -145,6 +147,14 @@ class PlexMediathek extends IPSModuleStrict
         $this->MaintainVariable('History', $this->Translate('History'), VARIABLETYPE_STRING, '~HTMLBox', 4, $history);
         $this->MaintainVariable('KidsToday', $this->Translate('Kids\' screen time today (min)'), VARIABLETYPE_INTEGER, '', 5, $history && trim($this->ReadPropertyString('KidsUsers')) !== '');
         $this->SetTimerInterval('History', $history ? 15000 : 0);
+        $remote = $this->ReadPropertyBoolean('RemoteTile');
+        $this->MaintainVariable('Remote', $this->Translate('Remote control'), VARIABLETYPE_STRING, '~HTMLBox', 6, $remote);
+        if ($remote) {
+            $frame = '<iframe src="' . htmlspecialchars($this->HookPath()) . '?a=remote" style="width:100%;height:100%;min-height:560px;border:0;display:block;background:transparent"></iframe>';
+            if ($this->GetValue('Remote') !== $frame) {
+                $this->SetValue('Remote', $frame);
+            }
+        }
 
         $this->RegisterMessage(0, IPS_KERNELSTARTED);
         $hookOk = true;
@@ -852,6 +862,11 @@ class PlexMediathek extends IPSModuleStrict
             echo $this->Page();
             return;
         }
+        if ($a === 'remote') {
+            header('Content-Type: text/html; charset=utf-8');
+            echo $this->RemotePage();
+            return;
+        }
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
         switch ($a) {
@@ -943,6 +958,18 @@ class PlexMediathek extends IPSModuleStrict
                 return;
             case 'cmd':
                 echo json_encode(['ok' => $this->Command((string)($_GET['c'] ?? ''))]);
+                return;
+            case 'key':
+                echo json_encode(['ok' => $this->RemoteKey((string)($_GET['k'] ?? ''))]);
+                return;
+            case 'app':
+                echo json_encode(['ok' => $this->RemoteApp((string)($_GET['i'] ?? ''))]);
+                return;
+            case 'inputs':
+                echo json_encode($this->RemoteInputs(), JSON_UNESCAPED_UNICODE);
+                return;
+            case 'input':
+                echo json_encode(['ok' => $this->RemoteInput((string)($_GET['i'] ?? ''))]);
                 return;
             case 'status':
                 $s = json_decode($this->ReadAttributeString('State'), true) ?: [];
@@ -1912,6 +1939,346 @@ class PlexMediathek extends IPSModuleStrict
         return $c >= 200 && $c < 300;
     }
 
+    // ------------------------------------------------------------------ Remote control (2.2)
+
+    private const REMOTE_KEYS = ['power', 'up', 'down', 'left', 'right', 'ok', 'back', 'home', 'menu', 'info', 'volup', 'voldown', 'mute',
+        'chup', 'chdown', 'play', 'pause', 'stop', 'rew', 'ff', 'source'];
+
+    /** Sends a key of the remote control to the TV / player (built-in control of the brand, otherwise Plex / Jellyfin remote). */
+    public function RemoteKey(string $Key): bool
+    {
+        if (!in_array($Key, self::REMOTE_KEYS, true)) {
+            return false;
+        }
+        $mode = $this->ReadPropertyInteger('PowerMode');
+        $ok = false;
+        switch ($mode) {
+            case 5:
+                $ok = $this->LGKey($Key);
+                break;
+            case 6:
+                $ok = $this->SamsungKey($Key);
+                break;
+            case 7:
+                $ok = $this->SonyKey($Key);
+                break;
+            case 8:
+                $ok = $this->RokuKey($Key);
+                break;
+            case 9:
+                $ok = $this->AdbKeyPress($Key);
+                break;
+        }
+        if (!$ok && $Key !== 'power' && $mode < 5) {
+            $ok = $this->PlayerKey($Key);
+        }
+        if (!$ok && $Key === 'power' && $mode < 5) {
+            $var = $this->PowerVariable();
+            if ($mode === 2 && $var > 0) {
+                RequestAction($var, !GetValue($var));
+                $ok = true;
+            } else {
+                $this->PowerOn();
+                $ok = $mode !== 0;
+            }
+        }
+        $this->SendDebug('Remote', $Key . ' -> ' . ($ok ? 'ok' : 'failed'), 0);
+        return $ok;
+    }
+
+    /** Starts an app on the TV ('PLEX' = Plex / Jellyfin app of this instance). */
+    public function RemoteApp(string $Id): bool
+    {
+        if ($Id === 'PLEX') {
+            return $this->ReadPropertyInteger('PowerMode') >= 5 ? $this->TVLaunchPlex() : false;
+        }
+        $host = $this->TVHost();
+        switch ($this->ReadPropertyInteger('PowerMode')) {
+            case 5:
+                return $this->LGCall('ssap://system.launcher/launch', ['id' => $Id]) !== null;
+            case 6:
+                [$c] = $this->Http('POST', 'http://' . $host . ':8001/api/v2/applications/' . rawurlencode($Id), '', [], 5);
+                return $c >= 200 && $c < 300;
+            case 7:
+                foreach ($this->Sony('appControl', 'getApplicationList')[0] ?? [] as $app) {
+                    if (stripos((string)($app['title'] ?? ''), $Id) !== false || (string)($app['uri'] ?? '') === $Id) {
+                        return $this->Sony('appControl', 'setActiveApp', [['uri' => (string)$app['uri']]]) !== null;
+                    }
+                }
+                return false;
+            case 8:
+                [$c] = $this->Http('POST', 'http://' . $host . ':8060/launch/' . rawurlencode($Id));
+                return $c >= 200 && $c < 300;
+            case 9:
+                foreach (explode('|', $Id) as $pkg) {
+                    $o = $this->AdbShell('monkey -p ' . escapeshellarg(trim($pkg)) . ' -c android.intent.category.LAUNCHER 1');
+                    if ($o !== null && stripos($o, 'injected') !== false) {
+                        return true;
+                    }
+                    $o = $this->AdbShell('monkey -p ' . escapeshellarg(trim($pkg)) . ' -c android.intent.category.LEANBACK_LAUNCHER 1');
+                    if ($o !== null && stripos($o, 'injected') !== false) {
+                        return true;
+                    }
+                }
+                return false;
+        }
+        return false;
+    }
+
+    /** Selects an input / source (id from RemoteInputs). */
+    public function RemoteInput(string $Id): bool
+    {
+        switch ($this->ReadPropertyInteger('PowerMode')) {
+            case 5:
+                return $this->LGCall('ssap://tv/switchInput', ['inputId' => $Id]) !== null;
+            case 7:
+                return $this->Sony('avContent', 'setPlayContent', [['uri' => $Id]]) !== null;
+            case 8:
+                [$c] = $this->Http('POST', 'http://' . $this->TVHost() . ':8060/keypress/' . rawurlencode($Id));
+                return $c >= 200 && $c < 300;
+        }
+        return false;
+    }
+
+    /** Inputs of the TV for the selection list. @return array<int,array{id:string,name:string}> */
+    private function RemoteInputs(): array
+    {
+        $list = [];
+        switch ($this->ReadPropertyInteger('PowerMode')) {
+            case 5:
+                foreach ($this->LGCall('ssap://tv/getExternalInputList')['devices'] ?? [] as $d) {
+                    $list[] = ['id' => (string)($d['id'] ?? ''), 'name' => (string)($d['label'] ?? $d['id'] ?? '?')];
+                }
+                break;
+            case 7:
+                foreach ($this->Sony('avContent', 'getCurrentExternalInputsStatus', [], '1.1')[0] ?? [] as $d) {
+                    $list[] = ['id' => (string)($d['uri'] ?? ''), 'name' => (string)(($d['label'] ?? '') !== '' ? $d['label'] : ($d['title'] ?? '?'))];
+                }
+                break;
+            case 8:
+                foreach (['InputTuner' => 'TV', 'InputHDMI1' => 'HDMI 1', 'InputHDMI2' => 'HDMI 2', 'InputHDMI3' => 'HDMI 3', 'InputHDMI4' => 'HDMI 4', 'InputAV1' => 'AV'] as $id => $n) {
+                    $list[] = ['id' => $id, 'name' => $n];
+                }
+                break;
+        }
+        return array_values(array_filter($list, static fn($x) => $x['id'] !== ''));
+    }
+
+    /** Apps of the remote: Plex / Jellyfin first, then the list of the brand or the own list (lines „Name=ID“). @return array<int,array{n:string,id:string}> */
+    private function RemoteApps(): array
+    {
+        $mode = $this->ReadPropertyInteger('PowerMode');
+        $apps = $mode >= 5 ? [['n' => $this->Srv(), 'id' => 'PLEX']] : [];
+        $own = trim($this->ReadPropertyString('RemoteApps'));
+        if ($own !== '') {
+            foreach (preg_split('/[\r\n;]+/', $own) ?: [] as $line) {
+                $p = array_map('trim', explode('=', $line, 2));
+                if (count($p) === 2 && $p[0] !== '' && $p[1] !== '') {
+                    $apps[] = ['n' => $p[0], 'id' => $p[1]];
+                }
+            }
+            return $apps;
+        }
+        $defaults = [
+            5 => ['Netflix' => 'netflix', 'Prime Video' => 'amazon', 'YouTube' => 'youtube.leanback.v4', 'Disney+' => 'com.disney.disneyplus-prod'],
+            6 => ['Netflix' => '3201907018807', 'Prime Video' => '3201910019365', 'YouTube' => '111299001912', 'Disney+' => '3201901017640'],
+            7 => ['Netflix' => 'Netflix', 'Prime Video' => 'Prime Video', 'YouTube' => 'YouTube', 'Disney+' => 'Disney+'],
+            8 => ['Netflix' => '12', 'Prime Video' => '13', 'YouTube' => '837', 'Disney+' => '291097'],
+            9 => ['Netflix' => 'com.netflix.ninja', 'Prime Video' => 'com.amazon.firebat|com.amazon.amazonvideo.livingroom',
+                'YouTube' => 'com.amazon.firetv.youtube|com.google.android.youtube.tv', 'Disney+' => 'com.disney.disneyplus'],
+        ][$mode] ?? [];
+        foreach ($defaults as $n => $id) {
+            $apps[] = ['n' => $n, 'id' => $id];
+        }
+        return $apps;
+    }
+
+    /** One SSAP call on the LG TV (connect, register, request). */
+    private function LGCall(string $uri, ?array $payload = null): ?array
+    {
+        $s = $this->LGConnect();
+        if ($s === null) {
+            return null;
+        }
+        $r = $this->LGRegister($s, 0) ? $this->LGRequest($s, $uri, $payload) : null;
+        fclose($s);
+        return $r;
+    }
+
+    private function LGKey(string $key): bool
+    {
+        $ssap = ['volup' => 'ssap://audio/volumeUp', 'voldown' => 'ssap://audio/volumeDown', 'chup' => 'ssap://tv/channelUp', 'chdown' => 'ssap://tv/channelDown',
+            'play' => 'ssap://media.controls/play', 'pause' => 'ssap://media.controls/pause', 'stop' => 'ssap://media.controls/stop',
+            'rew' => 'ssap://media.controls/rewind', 'ff' => 'ssap://media.controls/fastForward'];
+        $buttons = ['up' => 'UP', 'down' => 'DOWN', 'left' => 'LEFT', 'right' => 'RIGHT', 'ok' => 'ENTER', 'back' => 'BACK', 'home' => 'HOME',
+            'menu' => 'MENU', 'info' => 'INFO', 'source' => 'INPUT'];
+        if ($key === 'power') {
+            if ($this->LGCall('ssap://system/turnOff') !== null) {
+                return true;
+            }
+            $this->TVWake();
+            return true;
+        }
+        if ($key === 'mute') {
+            $st = $this->LGCall('ssap://audio/getStatus');
+            return $st !== null && $this->LGCall('ssap://audio/setMute', ['mute' => !($st['mute'] ?? $st['muteStatus'] ?? false)]) !== null;
+        }
+        if (isset($ssap[$key])) {
+            return $this->LGCall($ssap[$key]) !== null;
+        }
+        if (!isset($buttons[$key])) {
+            return false;
+        }
+        $s = $this->LGConnect();
+        if ($s === null) {
+            return false;
+        }
+        $r = $this->LGRegister($s, 0) ? $this->LGRequest($s, 'ssap://com.webos.service.networkinput/getPointerInputSocket') : null;
+        fclose($s);
+        if (!preg_match('#^(wss?)://([^:/]+):(\d+)(/.*)$#', (string)($r['socketPath'] ?? ''), $m)) {
+            return false;
+        }
+        $ws = $this->WsOpen($m[1] === 'wss' ? 'ssl' : 'tcp', $m[2], (int)$m[3], $m[4]);
+        if ($ws === null) {
+            return false;
+        }
+        $ok = $this->WsSend($ws, "type:button\nname:" . $buttons[$key] . "\n\n");
+        usleep(150000);
+        fclose($ws);
+        return $ok;
+    }
+
+    private function SamsungKey(string $key): bool
+    {
+        $map = ['power' => 'KEY_POWER', 'up' => 'KEY_UP', 'down' => 'KEY_DOWN', 'left' => 'KEY_LEFT', 'right' => 'KEY_RIGHT', 'ok' => 'KEY_ENTER',
+            'back' => 'KEY_RETURN', 'home' => 'KEY_HOME', 'menu' => 'KEY_MENU', 'info' => 'KEY_INFO', 'volup' => 'KEY_VOLUP', 'voldown' => 'KEY_VOLDOWN',
+            'mute' => 'KEY_MUTE', 'chup' => 'KEY_CHUP', 'chdown' => 'KEY_CHDOWN', 'play' => 'KEY_PLAY', 'pause' => 'KEY_PAUSE', 'stop' => 'KEY_STOP',
+            'rew' => 'KEY_REWIND', 'ff' => 'KEY_FF', 'source' => 'KEY_SOURCE'];
+        if ($key === 'power') {
+            [$c, $b] = $this->Http('GET', 'http://' . $this->TVHost() . ':8001/api/v2/', '', [], 3);
+            if ($c !== 200 || (json_decode($b, true)['device']['PowerState'] ?? 'on') !== 'on') {
+                $this->TVWake();
+                return true;
+            }
+        }
+        $s = $this->SamsungConnect();
+        if ($s === null) {
+            return false;
+        }
+        $ok = $this->WsSend($s, (string)json_encode(['method' => 'ms.remote.control', 'params' => ['Cmd' => 'Click', 'DataOfCmd' => $map[$key],
+            'Option' => 'false', 'TypeOfRemote' => 'SendRemoteKey']]));
+        usleep(150000);
+        fclose($s);
+        return $ok;
+    }
+
+    private function SonyKey(string $key): bool
+    {
+        if ($key === 'power') {
+            $p = $this->Sony('system', 'getPowerStatus');
+            $on = ($p[0]['status'] ?? '') === 'active';
+            return $this->Sony('system', 'setPowerStatus', [['status' => !$on]]) !== null;
+        }
+        $names = ['up' => 'Up', 'down' => 'Down', 'left' => 'Left', 'right' => 'Right', 'ok' => 'Confirm', 'back' => 'Return', 'home' => 'Home',
+            'menu' => 'Options', 'info' => 'Display', 'volup' => 'VolumeUp', 'voldown' => 'VolumeDown', 'mute' => 'Mute', 'chup' => 'ChannelUp',
+            'chdown' => 'ChannelDown', 'play' => 'Play', 'pause' => 'Pause', 'stop' => 'Stop', 'rew' => 'Rewind', 'ff' => 'Forward', 'source' => 'Input'];
+        $codes = json_decode($this->GetBuffer('SonyIRCC'), true);
+        if (!is_array($codes) || $codes === []) {
+            $codes = [];
+            foreach ($this->Sony('system', 'getRemoteControllerInfo')[1] ?? [] as $c) {
+                $codes[(string)($c['name'] ?? '')] = (string)($c['value'] ?? '');
+            }
+            $this->SetBuffer('SonyIRCC', (string)json_encode($codes));
+        }
+        $code = $codes[$names[$key]] ?? '';
+        if ($code === '') {
+            return false;
+        }
+        $body = '<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
+            . '<s:Body><u:X_SendIRCC xmlns:u="urn:schemas-sony-com:service:IRCC:1"><IRCCCode>' . htmlspecialchars($code) . '</IRCCCode></u:X_SendIRCC></s:Body></s:Envelope>';
+        [$c] = $this->Http('POST', 'http://' . $this->TVHost() . '/sony/IRCC', $body, ['Content-Type: text/xml; charset=UTF-8',
+            'SOAPACTION: "urn:schemas-sony-com:service:IRCC:1#X_SendIRCC"', 'X-Auth-PSK: ' . trim($this->ReadPropertyString('SonyPSK'))], 4);
+        return $c === 200;
+    }
+
+    private function RokuKey(string $key): bool
+    {
+        $map = ['up' => 'Up', 'down' => 'Down', 'left' => 'Left', 'right' => 'Right', 'ok' => 'Select', 'back' => 'Back', 'home' => 'Home', 'menu' => 'Info',
+            'info' => 'Info', 'volup' => 'VolumeUp', 'voldown' => 'VolumeDown', 'mute' => 'VolumeMute', 'chup' => 'ChannelUp', 'chdown' => 'ChannelDown',
+            'play' => 'Play', 'pause' => 'Play', 'stop' => 'Back', 'rew' => 'Rev', 'ff' => 'Fwd', 'source' => 'InputHDMI1'];
+        $base = 'http://' . $this->TVHost() . ':8060/';
+        if ($key === 'power') {
+            [$c, $b] = $this->Http('GET', $base . 'query/device-info', '', [], 3);
+            $on = $c === 200 && preg_match('#<power-mode>PowerOn#', $b);
+            [$c] = $this->Http('POST', $base . 'keypress/' . ($on ? 'PowerOff' : 'PowerOn'));
+            return $c >= 200 && $c < 300;
+        }
+        [$c] = $this->Http('POST', $base . 'keypress/' . $map[$key]);
+        return $c >= 200 && $c < 300;
+    }
+
+    private function AdbKeyPress(string $key): bool
+    {
+        $codes = ['up' => 19, 'down' => 20, 'left' => 21, 'right' => 22, 'ok' => 23, 'back' => 4, 'home' => 3, 'menu' => 82, 'info' => 165,
+            'volup' => 24, 'voldown' => 25, 'mute' => 164, 'chup' => 166, 'chdown' => 167, 'play' => 126, 'pause' => 127, 'stop' => 86,
+            'rew' => 89, 'ff' => 90, 'source' => 178];
+        if ($key === 'power') {
+            $awake = $this->AdbAwake();
+            if ($awake === null) {
+                return false;
+            }
+            return $this->AdbShell('input keyevent ' . ($awake ? 223 : 224)) !== null;
+        }
+        return $this->AdbShell('input keyevent ' . $codes[$key]) !== null;
+    }
+
+    /** Remote of the Plex / Jellyfin app itself (any player with the app open, e.g. Apple TV). */
+    private function PlayerKey(string $key): bool
+    {
+        if ($this->JF()) {
+            $s = $this->JfSession();
+            if ($s === null) {
+                return false;
+            }
+            $general = ['up' => 'MoveUp', 'down' => 'MoveDown', 'left' => 'MoveLeft', 'right' => 'MoveRight', 'ok' => 'Select', 'back' => 'Back',
+                'home' => 'GoHome', 'menu' => 'ToggleContextMenu', 'info' => 'ToggleOsd', 'volup' => 'VolumeUp', 'voldown' => 'VolumeDown', 'mute' => 'ToggleMute'];
+            $play = ['play' => 'Unpause', 'pause' => 'Pause', 'stop' => 'Stop', 'rew' => 'Rewind', 'ff' => 'FastForward'];
+            if (isset($general[$key])) {
+                [$c] = $this->JfReq('/Sessions/' . rawurlencode((string)$s['Id']) . '/Command/' . $general[$key], 'POST');
+            } elseif (isset($play[$key])) {
+                [$c] = $this->JfReq('/Sessions/' . rawurlencode((string)$s['Id']) . '/Playing/' . $play[$key], 'POST');
+            } else {
+                return false;
+            }
+            return $c >= 200 && $c < 300;
+        }
+        $nav = ['up' => 'moveUp', 'down' => 'moveDown', 'left' => 'moveLeft', 'right' => 'moveRight', 'ok' => 'select', 'back' => 'back',
+            'home' => 'home', 'menu' => 'contextMenu', 'info' => 'toggleOSD'];
+        $play = ['play' => 'play', 'pause' => 'pause', 'stop' => 'stop', 'rew' => 'stepBack', 'ff' => 'stepForward'];
+        if (isset($nav[$key])) {
+            [$c] = $this->Plex('/player/navigation/' . $nav[$key] . '?commandID=' . time(), 'GET', true);
+        } elseif (isset($play[$key])) {
+            [$c] = $this->Plex('/player/playback/' . $play[$key] . '?type=video&commandID=' . time(), 'GET', true);
+        } else {
+            return false;
+        }
+        return $c === 200;
+    }
+
+    /** Remote control page (hook ?a=remote). */
+    private function RemotePage(): string
+    {
+        $words = ['Power', 'Input', 'Volume', 'Channel', 'Back', 'Home', 'Mute', 'Menu', 'Info', 'Rewind', 'Play', 'Pause', 'Stop', 'Fast forward', 'on', 'off', 'Apps'];
+        $l = [];
+        foreach ($words as $w) {
+            $l[$w] = $this->Translate($w);
+        }
+        $mode = $this->ReadPropertyInteger('PowerMode');
+        $cfg = json_encode(['hook' => $this->HookPath(), 'name' => $this->PlayerName(), 'apps' => $this->RemoteApps(),
+            'inputs' => in_array($mode, [5, 7, 8], true), 'cs' => $this->ReadPropertyInteger('ColorScheme'), 'l' => $l], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
+        return str_replace('/*RCFG*/', 'var RC=' . $cfg . ';', (string)file_get_contents(__DIR__ . '/remote.html'));
+    }
+
     // ------------------------------------------------------------------ Built-in Fire TV / Android TV control (ADB over the network, pure PHP)
 
     private const ADB_CNXN = 0x4e584e43;
@@ -2814,7 +3181,7 @@ class PlexMediathek extends IPSModuleStrict
             : '';
         $bg = $i['art'] !== '' ? 'background-image:linear-gradient(90deg,rgba(12,17,23,.96) 0%,rgba(12,17,23,.86) 40%,rgba(12,17,23,.55) 100%),linear-gradient(0deg,rgba(12,17,23,.9) 0%,rgba(12,17,23,0) 45%),url(\'' . $i['art'] . '\');background-size:cover;background-position:center;'
             : 'background:linear-gradient(135deg,#1b2430,#0c1117);';
-        $info = ($i['user'] !== '' ? '<span>👤 ' . $esc($i['user']) . '</span>' : '') . ($i['audio'] !== '' ? '<span>🔊 ' . $esc($i['audio']) . '</span>' : '')
+        $info = ($i['user'] !== '' ? '<span>👤 ' . $esc($this->UserName($i['user'])) . '</span>' : '') . ($i['audio'] !== '' ? '<span>🔊 ' . $esc($i['audio']) . '</span>' : '')
             . ($i['video'] !== '' ? '<span>🖥 ' . $esc($i['video']) . '</span>' : '');
         $gap = $f(1.2, 2.2, 8, 22);
         return '<div style="position:relative;height:100%;min-height:190px;box-sizing:border-box;border-radius:14px;overflow:hidden;font-family:Segoe UI,Arial,sans-serif;color:#eef3f8;' . $bg . '">'
@@ -3788,6 +4155,7 @@ class PlexMediathek extends IPSModuleStrict
                 'li' => $this->ReadPropertyBoolean('ViewList'), 'r' => $this->ReadPropertyBoolean('ViewShelves')])),
             'nav'   => $this->ReadPropertyInteger('Navigation'),
             'cs'    => $this->ReadPropertyInteger('ColorScheme'),
+            'rm'    => $this->ReadPropertyBoolean('RemoteTile') || $this->ReadPropertyInteger('PowerMode') >= 5,
             'l'     => $l,
         ],JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
         return str_replace('/*CFG*/', 'var CFG=' . $cfg . ';', (string)file_get_contents(__DIR__ . '/page.html'));

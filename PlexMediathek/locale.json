@@ -370,7 +370,22 @@
             "Device not reachable – ADB debugging on and the IP address right?": "Gerät nicht erreichbar – ADB-Debugging eingeschaltet und IP-Adresse richtig?",
             "Device reachable but not paired – please „Pair with TV“ and allow it on the TV.": "Gerät erreichbar, aber nicht gekoppelt – bitte „Mit TV koppeln“ und am TV erlauben.",
             "standby": "Standby",
-            "App in the foreground: %s": "App im Vordergrund: %s"
+            "App in the foreground: %s": "App im Vordergrund: %s",
+            "Remote control": "Fernbedienung",
+            "Remote control as its own tile (HTML box variable „Remote control“): power, input, arrows/OK, volume, channel, back/home/menu, playback and app buttons. Uses the built-in TV control (LG, Samsung, Sony, Roku, Fire TV / Android TV); with other players the remote of the Plex / Jellyfin app (app must be open).": "Fernbedienung als eigene Kachel (HTML-Box-Variable „Fernbedienung“): Ein/Aus, Eingang, Pfeile/OK, Lautstärke, Kanal, Zurück/Home/Menü, Wiedergabe und App-Knöpfe. Nutzt die eingebaute TV-Steuerung (LG, Samsung, Sony, Roku, Fire TV / Android TV); bei anderen Playern die Fernsteuerung der Plex-/Jellyfin-App (App muss offen sein).",
+            "Remote control tile": "Kachel Fernbedienung",
+            "Own app buttons (empty = Netflix, Prime Video, YouTube, Disney+; else „Name=App-ID“ separated by ;)": "Eigene App-Knöpfe (leer = Netflix, Prime Video, YouTube, Disney+; sonst „Name=App-ID“ durch ; getrennt)",
+            "Power": "Ein/Aus",
+            "Input": "Eingang",
+            "Volume": "Lautstärke",
+            "Channel": "Kanal",
+            "Back": "Zurück",
+            "Home": "Startseite",
+            "Mute": "Ton aus",
+            "Menu": "Menü",
+            "Rewind": "Zurückspulen",
+            "Fast forward": "Vorspulen",
+            "Apps": "Apps"
         }
     }
 }
