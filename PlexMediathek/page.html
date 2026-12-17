@@ -110,7 +110,7 @@ body.hell .pfx{background:#ffffffcc;border-color:#d5dde4;color:#1c252d}
 .raster.v-li{display:block;padding:6px 10px 16px}
 .li-z{display:grid;grid-template-columns:54px 1fr 64px 88px 64px 58px 44px;gap:14px;align-items:center;padding:7px 10px;border-bottom:1px solid #1d2731;border-radius:8px;cursor:pointer;height:96px}
 .li-z:hover{background:#18212a}.li-z img{width:54px;height:81px;object-fit:cover;border-radius:5px;background:#1d2731}
-.li-z .t{font-size:16.5px;font-weight:600;min-width:0;overflow:hidden}.li-z .t div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li-z .t{font-size:16.5px;font-weight:600;min-width:0;overflow:hidden}.li-z .t div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.2}
 .li-z .t small{display:block;color:#7f93a6;font-weight:400;font-size:13px;margin-top:4px}
 .li-z .c{color:#a9b9c7;font-size:14.5px;white-space:nowrap}.li-z .fsk{display:inline-block;padding:2px 7px;border-radius:5px;color:#111;font-weight:700;font-size:12px}
 .li-z .go{width:40px;height:40px;border-radius:50%;background:var(--acc);color:var(--onacc);display:flex;align-items:center;justify-content:center;font-size:14px}
@@ -390,7 +390,7 @@ function knoepfe(){var p=NP&&NP.state=='paused';return '<div class="kn"><span on
 function uhr(s){s=Math.max(0,Math.round(s));var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+('0'+m).slice(-2):m)+':'+('0'+x).slice(-2)}
 function fortschritt(){if(!NP||NP.locked||!NP.dur)return;var pos=NP.pos+(NP.state=='playing'?(Date.now()-NPT)/1000:0),i=document.getElementById('bpi'),z=document.getElementById('bzt');if(!i)return;
  i.style.width=Math.min(100,pos/NP.dur*100)+'%';var ende=new Date(Date.now()+(NP.dur-pos)*1000);
- z.innerHTML=uhr(pos)+' / '+uhr(NP.dur)+(NP.state=='playing'?' &nbsp;·&nbsp; <b>'+e(T('Ends at %s').replace('%s',('0'+ende.getHours()).slice(-2)+':'+('0'+ende.getMinutes()).slice(-2)))+'</b>':'')}
+ z.innerHTML=uhr(pos)+' / '+uhr(NP.dur)+(NP.state=='playing'?' &nbsp;·&nbsp; <b>'+e(T('Ends at %s').replace('%s',('0'+ende.getHours()).slice(-2)+':'+('0'+ende.getMinutes()).slice(-2)))+'</b>':' &nbsp;·&nbsp; <b>'+e(T('%s left').replace('%s',zeit((NP.dur-pos)*1000)))+'</b>')}
 setInterval(fortschritt,1000);
 function nachBanner(){if(blatt()&&LISTE.length){var first=PG*PER;malen();if(PER){PG=Math.floor(first/PER);malen()}}}
 function status(){clearTimeout(lauf);get('a=status',function(s){if(!s){lauf=setTimeout(status,15000);return}var t=document.getElementById('st');

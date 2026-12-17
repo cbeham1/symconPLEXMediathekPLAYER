@@ -3531,7 +3531,7 @@ class PlexMediathek extends IPSModuleStrict
             'No episodes', 'Loading episodes …', 'Command not received (Plex app open?)', 'TV on', 'TV off', 'Ready', 'Lock again',
             'Library on %s with %s', 'Pause', 'Stop', 'Continue playback', 'server not responding – last list',
             'Covers', 'Small covers', 'Large covers', 'List', 'Shelves', 'Continue watching', 'Recently added', 'All titles',
-            'Page %d / %d', 'Previous page', 'Next page', 'Duration', 'Playing on %s', 'Paused', 'Ends at %s', 'Not yet watched'];
+            'Page %d / %d', 'Previous page', 'Next page', 'Duration', 'Playing on %s', 'Paused', 'Ends at %s', 'Not yet watched', '%s left'];
         $l = [];
         foreach ($words as $w) {
             $l[$w] = $this->TS($w);
