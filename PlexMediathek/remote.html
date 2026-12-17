@@ -7,7 +7,7 @@ html,body{margin:0;min-height:100%;background:transparent;color:#e6eef5;font:15p
 [data-k]:active,[data-a]:active{transform:scale(.93)}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 svg.f{fill:currentColor;stroke:none}
-.wrap{position:relative;max-width:620px;margin:0 auto;padding:6px}
+.wrap{position:relative;margin:0 auto;padding:6px;display:flex;justify-content:center}#rc{width:100%;max-width:560px}#rc.schmal{max-width:300px}
 .zr{position:absolute;right:10px;top:10px;z-index:5;width:38px;height:38px;border-radius:50%;background:#0009;border:1px solid #ffffff22;display:flex;align-items:center;justify-content:center;color:#cfdbe6;cursor:pointer}
 .zr svg{width:20px;height:20px}
 .wahl{position:absolute;right:10px;top:54px;z-index:6;background:#141c24;border:1px solid #2c3a47;border-radius:14px;padding:6px;display:none;box-shadow:0 12px 30px #000a}
@@ -139,9 +139,13 @@ D:function(){return '<div class="D"><div class="np" id="npD"><div class="po" id=
  +'<div class="apps">'+apps()+'</div></div>'}};
 var S=LS.get('plexmt_rs');if(STY.indexOf(S)<0)S=STY[RC.style]||'A';
 var ST=null;
-function draw(){document.getElementById('rc').innerHTML=V[S]();
+function draw(){var rc=document.getElementById('rc');rc.className=S=='B'?'schmal':'';rc.firstChild&&(rc.firstChild.style.zoom='');rc.innerHTML=V[S]();
  document.getElementById('wahl').innerHTML=STY.map(function(x,i){return '<b data-s="'+x+'" class="'+(x==S?'an':'')+'">'+e(NAMES[i])+'</b>'}).join('');
- pad();zeige()}
+ pad();zeige();fit()}
+// fit the remote into the tile (zoom up on large tiles, down on small ones)
+var Z=1;function fit(){var el=document.getElementById('rc').firstChild;if(!el)return;el.style.zoom=1;var r=el.getBoundingClientRect();
+ Z=Math.max(.55,Math.min(2.6,(window.innerWidth-14)/r.width,(window.innerHeight-14)/r.height));el.style.zoom=Z}
+window.addEventListener('resize',function(){clearTimeout(fit.t);fit.t=setTimeout(fit,150)});
 document.getElementById('zr').onclick=function(ev){ev.stopPropagation();document.getElementById('wahl').classList.toggle('an')};
 document.getElementById('wahl').onclick=function(ev){var b=ev.target.closest('[data-s]');if(!b)return;S=b.getAttribute('data-s');LS.set('plexmt_rs',S);this.classList.remove('an');draw()};
 document.addEventListener('click',function(ev){if(!ev.target.closest('#wahl,#zr'))document.getElementById('wahl').classList.remove('an')});
@@ -160,10 +164,10 @@ function inputs(){var box=document.getElementById('inp'),l=document.getElementBy
 document.getElementById('inp').onclick=function(ev){var b=ev.target.closest('[data-i]');this.classList.remove('an');if(b)get('a=input&i='+encodeURIComponent(b.getAttribute('data-i')),function(r){if(!r||!r.ok)toast('✕')})};
 // touch surface: swipe = arrow (keep moving = more steps), tap = OK
 function pad(){var p=document.getElementById('pad');if(!p)return;var x0=0,y0=0,moved=false,dot=document.getElementById('dot');
- p.onpointerdown=function(ev){ev.stopPropagation();p.setPointerCapture(ev.pointerId);var r=p.getBoundingClientRect();x0=ev.clientX;y0=ev.clientY;moved=false;dot.style.left=(ev.clientX-r.left)+'px';dot.style.top=(ev.clientY-r.top)+'px';dot.style.opacity=1};
+ p.onpointerdown=function(ev){ev.stopPropagation();p.setPointerCapture(ev.pointerId);var r=p.getBoundingClientRect();x0=ev.clientX;y0=ev.clientY;moved=false;dot.style.left=(ev.clientX-r.left)/Z+'px';dot.style.top=(ev.clientY-r.top)/Z+'px';dot.style.opacity=1};
  p.onpointermove=function(ev){if(!p.hasPointerCapture(ev.pointerId))return;var dx=ev.clientX-x0,dy=ev.clientY-y0,d=Math.max(Math.abs(dx),Math.abs(dy));
-  var r=p.getBoundingClientRect();dot.style.left=(ev.clientX-r.left)+'px';dot.style.top=(ev.clientY-r.top)+'px';
-  if(d>48){moved=true;send(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));x0=ev.clientX;y0=ev.clientY}};
+  var r=p.getBoundingClientRect();dot.style.left=(ev.clientX-r.left)/Z+'px';dot.style.top=(ev.clientY-r.top)/Z+'px';
+  if(d>48*Z){moved=true;send(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));x0=ev.clientX;y0=ev.clientY}};
  p.onpointerup=p.onpointercancel=function(ev){dot.style.opacity=0;if(!moved&&ev.type=='pointerup')send('ok')}}
 // status: power, title playing (style D)
 function zeige(){var s=ST,on=!!(s&&s.tv===true),np=s&&s.np;

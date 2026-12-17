@@ -3896,9 +3896,9 @@ class PlexMediathek extends IPSModuleStrict
                 $k = $n < 5 ? $i + intdiv(5 - $n, 2) : $i;
                 $fan .= '<img src="' . $img . '" style="height:100%;width:auto;max-width:24%;margin:0 -3%;aspect-ratio:2/3;object-fit:cover;border-radius:clamp(6px,.8vw,12px);box-shadow:0 14px 34px #000c;transform:' . $rot[$k] . ';position:relative;z-index:' . $z0[$k] . '">';
             }
-            $right = '<div style="flex:none;width:52%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,1.4vw,20px)">'
-                . '<div style="color:#e5a00d;font-weight:700;letter-spacing:.14em;font-size:clamp(11px,1.1vw,16px)">' . $esc(mb_strtoupper($this->Translate('New in the library'))) . '</div>'
-                . '<div style="height:66%;width:100%;display:flex;justify-content:center;align-items:center">' . $fan . '</div></div>';
+            $right = '<div style="flex:none;width:52%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,3vh,40px)">'
+                . '<div style="position:relative;z-index:10;color:#e5a00d;font-weight:700;letter-spacing:.14em;font-size:clamp(11px,1.1vw,16px);text-shadow:0 2px 8px #000">' . $esc(mb_strtoupper($this->Translate('New in the library'))) . '</div>'
+                . '<div style="height:58%;width:100%;display:flex;justify-content:center;align-items:center">' . $fan . '</div></div>';
         }
         $glow = ($z === 'idle' && ($d['posters'] ?? []) !== []) ? '<div style="position:absolute;inset:-10%;background:url(\'' . $d['posters'][0] . '\') center/cover;filter:blur(48px) saturate(1.3);opacity:.32"></div>' : '';
         return $css . '<div class="pmt" style="background:radial-gradient(circle at 82% 18%,#e5a00d40,transparent 45%),radial-gradient(circle at 8% 95%,#00a4dc2e,transparent 50%),linear-gradient(135deg,#161e28,#0c1117)">' . $glow
