@@ -83,6 +83,12 @@ e.g. `http://192.168.1.10:32400`. You can see the IP in the address bar from ste
 Plex password or sign out “of all devices”, the token becomes invalid – just get a new one. If no player appears in the
 form, open the Plex app on the TV (same Plex account) and reopen the form.
 
+**Fire TV / Android TV missing or listed as “not advertised as player”:** in the Plex app on the device enable
+**“Advertise as player”** (settings → advanced), restart the app, keep it open and reopen the form. If the Plex server runs
+in Docker, use network mode `host`, otherwise it cannot discover players in the LAN. The field **“Player ID entered
+manually”** takes a player identifier directly (overrides the list), e.g. the `machineIdentifier` from
+`http://<server>:32400/clients?X-Plex-Token=…`.
+
 ## Switching on the TV
 
 | Option | Needs | Starting the Plex app |

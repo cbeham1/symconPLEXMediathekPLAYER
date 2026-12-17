@@ -75,6 +75,16 @@
             "caption": "The list shows the players (Plex account or Jellyfin devices). Save the token / API key first, then reopen this form."
         },
         {
+            "type": "Label",
+            "caption": "Device missing or marked „not advertised as player“ (e.g. Fire TV, Android TV)? In the Plex app on the device enable „Advertise as player“ (settings, advanced), keep the app open and reopen this form."
+        },
+        {
+            "type": "ValidationTextBox",
+            "name": "PlayerManual",
+            "caption": "Player ID entered manually (optional, overrides the list)",
+            "width": "400px"
+        },
+        {
             "type": "ExpansionPanel",
             "name": "AltPanel",
             "caption": "Second media server (switch in the tile)",
@@ -112,6 +122,12 @@
                     "caption": "Player of the second server",
                     "width": "400px",
                     "options": []
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "AltPlayerManual",
+                    "caption": "Player ID entered manually (optional, overrides the list)",
+                    "width": "400px"
                 },
                 {
                     "type": "Label",

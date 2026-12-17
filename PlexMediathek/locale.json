@@ -228,7 +228,11 @@
             "TV connected. App in the foreground: %s": "TV verbunden. App im Vordergrund: %s",
             "No instance of the LG WebOS module found.": "Keine Instanz des LG-WebOS-Moduls gefunden.",
             "Taken over from #%d (%s). Please reopen the form.": "Übernommen aus #%d (%s). Bitte das Formular neu öffnen.",
-            "No pairing key found – please „Pair with TV“.": "Kein Kopplungsschlüssel gefunden – bitte „Mit TV koppeln“."
+            "No pairing key found – please „Pair with TV“.": "Kein Kopplungsschlüssel gefunden – bitte „Mit TV koppeln“.",
+            "not advertised as player": "nicht als Player angekündigt",
+            "This device does not allow remote control: in the Plex app on the device enable „Advertise as player“ (settings, advanced), restart the app and reopen this form.": "Dieses Gerät erlaubt keine Fernsteuerung: in der Plex-App auf dem Gerät „Als Player ankündigen“ (Einstellungen, Erweitert) einschalten, App neu starten und dieses Formular neu öffnen.",
+            "Device missing or marked „not advertised as player“ (e.g. Fire TV, Android TV)? In the Plex app on the device enable „Advertise as player“ (settings, advanced), keep the app open and reopen this form.": "Gerät fehlt oder ist mit „nicht als Player angekündigt“ markiert (z. B. Fire TV, Android TV)? In der Plex-App auf dem Gerät „Als Player ankündigen“ (Einstellungen, Erweitert) einschalten, App offen lassen und dieses Formular neu öffnen.",
+            "Player ID entered manually (optional, overrides the list)": "Player-ID von Hand (optional, hat Vorrang vor der Liste)"
         }
     }
 }

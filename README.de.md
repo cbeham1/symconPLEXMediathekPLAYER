@@ -92,6 +92,11 @@ oder in deinem Router / NAS.
 - Der Token ist wie ein Passwort: **nicht weitergeben**, nicht in Foren oder Screenshots zeigen.
 - Änderst du das Plex-Passwort oder meldest dich „auf allen Geräten ab“, wird der Token ungültig – dann einfach neu holen.
 - Erscheint im Formular kein Player: Plex-App am Fernseher öffnen (gleiches Plex-Konto), Formular neu öffnen.
+- **Fire TV / Android TV fehlt oder steht als „nicht als Player angekündigt“ in der Liste:** in der Plex-App auf dem Gerät
+  unter Einstellungen → Erweitert **„Als Player ankündigen“** einschalten, App neu starten und offen lassen, Formular neu öffnen.
+  Läuft der Plex-Server in Docker, Netzwerkmodus `host` verwenden, sonst findet er die Player im LAN nicht.
+- Im Feld **„Player-ID von Hand“** kann die Kennung eines Players direkt eingetragen werden (hat Vorrang vor der Liste),
+  z. B. `machineIdentifier` aus `http://<server>:32400/clients?X-Plex-Token=…`.
 
 ## Fernseher einschalten
 

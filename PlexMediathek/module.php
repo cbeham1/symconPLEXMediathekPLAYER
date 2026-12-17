@@ -36,6 +36,7 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterPropertyString('Token', '');                   // Plex token or Jellyfin API key
         $this->RegisterPropertyString('JellyfinUser', '');            // Jellyfin: user whose libraries / watched state are shown
         $this->RegisterPropertyString('PlayerID', '');
+        $this->RegisterPropertyString('PlayerManual', '');            // optional player ID entered by hand (overrides the list)
         $this->RegisterPropertyString('ServerTitle', '');
         $this->RegisterPropertyString('PlayerTitle', '');
         // Optional second media server of the other type (switch Plex | Jellyfin in the tile)
@@ -44,6 +45,7 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterPropertyString('AltToken', '');
         $this->RegisterPropertyString('AltUser', '');
         $this->RegisterPropertyString('AltPlayer', '');
+        $this->RegisterPropertyString('AltPlayerManual', '');
         // Switching on
         $this->RegisterPropertyInteger('PowerMode', 0);       // 0 none, 1 LG webOS, 2 switch variable, 3 script, 4 Wake-on-LAN
         $this->RegisterPropertyString('WOLMac', '');
@@ -239,7 +241,7 @@ class PlexMediathek extends IPSModuleStrict
         $form = json_decode((string)file_get_contents(__DIR__ . '/form.json'), true);
         $mode = $this->ReadPropertyInteger('PowerMode');
         $players = [['caption' => $this->Translate('- please select -'), 'value' => '']];
-        $current = $this->P('PlayerID');
+        $current = $this->ReadPropertyString('PlayerID');
         $found = false;
         foreach ($this->FindPlayers() as $id => $name) {
             $players[] = ['caption' => $name, 'value' => $id];
@@ -258,7 +260,7 @@ class PlexMediathek extends IPSModuleStrict
         $altJf = $this->ReadPropertyInteger('ServerType') !== 1;
         if ($this->AltOn()) {
             $this->UseServer(1);
-            $cur = $this->P('PlayerID');
+            $cur = $this->ReadPropertyString('AltPlayer');
             $ok = false;
             foreach ($this->FindPlayers() as $id => $name) {
                 $altPlayers[] = ['caption' => $name, 'value' => $id];
@@ -511,9 +513,16 @@ class PlexMediathek extends IPSModuleStrict
         foreach ($this->Sections(true) as $s) {
             $lines[] = '  ' . $s['titel'] . ($s['lock'] ? ' 🔒' : '') . ($s['show'] ? '' : ' (' . $this->Translate('hidden') . ')');
         }
-        $lines[] = $this->PlayerReady()
+        $ready = $this->PlayerReady();
+        $lines[] = $ready
             ? $this->TS('Player is ready (Plex app open).')
             : $this->TS('Player not connected right now (TV off or Plex app closed) – will be switched on when playing.');
+        if (!$ready && !$this->JF()) {
+            $marker = '(' . $this->Translate('not advertised as player') . ')';
+            if (str_ends_with((string)($this->FindPlayers()[$this->P('PlayerID')] ?? ''), $marker)) {
+                $lines[] = $this->Translate('This device does not allow remote control: in the Plex app on the device enable „Advertise as player“ (settings, advanced), restart the app and reopen this form.');
+            }
+        }
         $lines[] = $this->Translate('Page') . ': http://<symcon>:3777' . $this->HookPath();
         return implode("\n", $lines);
     }
@@ -897,6 +906,12 @@ class PlexMediathek extends IPSModuleStrict
     /** Server dependent property of the current server; for the second server title and app ID use the defaults. */
     private function P(string $name): string
     {
+        if ($name === 'PlayerID') {
+            $manual = trim($this->ReadPropertyString($this->alt ? 'AltPlayerManual' : 'PlayerManual'));
+            if ($manual !== '') {
+                return $manual;
+            }
+        }
         if (!$this->alt) {
             return $this->ReadPropertyString($name);
         }
@@ -1155,15 +1170,28 @@ class PlexMediathek extends IPSModuleStrict
         $ctx = stream_context_create(['http' => ['timeout' => 6, 'ignore_errors' => true, 'header' =>
             "Accept: application/json\r\nX-Plex-Token: $token\r\nX-Plex-Client-Identifier: symcon-plexmediathek-" . $this->InstanceID . "\r\n"]]);
         $res = json_decode((string)@file_get_contents('https://plex.tv/api/v2/resources?includePresence=1', false, $ctx), true);
+        // Devices that only report "client" (e.g. Fire TV / Android TV without „Advertise as player“) are listed
+        // after the real players with a hint, so they can be recognised and the setting can be switched on.
+        $clientsOnly = [];
         foreach (is_array($res) ? $res : [] as $r) {
-            if (is_array($r) && str_contains((string)($r['provides'] ?? ''), 'player')) {
-                $players[(string)$r['clientIdentifier']] = $r['name'] . ' – ' . ($r['product'] ?? '');
+            if (!is_array($r) || (string)($r['clientIdentifier'] ?? '') === '') {
+                continue;
+            }
+            $provides = explode(',', (string)($r['provides'] ?? ''));
+            $label = ($r['name'] ?? '?') . ' – ' . ($r['product'] ?? '');
+            if (in_array('player', $provides, true)) {
+                $players[(string)$r['clientIdentifier']] = $label;
+            } elseif (in_array('client', $provides, true) && !in_array('server', $provides, true)) {
+                $clientsOnly[(string)$r['clientIdentifier']] = $label . ' (' . $this->Translate('not advertised as player') . ')';
             }
         }
         foreach ($this->PlexJson('/clients')['Server'] ?? [] as $c) {
-            $players[(string)$c['machineIdentifier']] ??= $c['name'] . ' – ' . ($c['product'] ?? '');
+            $id = (string)$c['machineIdentifier'];
+            unset($clientsOnly[$id]);
+            $players[$id] ??= $c['name'] . ' – ' . ($c['product'] ?? '');
         }
-        return $players;
+        $this->SendDebug('FindPlayers', count($players) . ' player(s), ' . count($clientsOnly) . ' client(s) not advertised as player', 0);
+        return $players + $clientsOnly;
     }
 
     private function PlayerName(): string
