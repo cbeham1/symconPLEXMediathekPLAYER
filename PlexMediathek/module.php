@@ -67,6 +67,7 @@ class PlexMediathek extends IPSModuleStrict
         // Display
         $this->RegisterPropertyString('HookPath', '/hook/plexmediathek');
         $this->RegisterPropertyString('DefaultSort', 't');
+        $this->RegisterPropertyInteger('ListTimeout', 20);          // s, loading a whole library (large libraries are slow)
         $this->RegisterPropertyInteger('CoverHour', 4);
         $this->RegisterPropertyBoolean('HTMLBox', false);
         $this->RegisterPropertyBoolean('NowPlayingTile', false);
@@ -997,12 +998,12 @@ class PlexMediathek extends IPSModuleStrict
         return [$c, $b];
     }
 
-    private function JfJson(string $path): ?array
+    private function JfJson(string $path, int $timeout = 8): ?array
     {
         if (trim($this->P('Token')) === '') {
             return null;
         }
-        [$c, $b] = $this->JfReq($path);
+        [$c, $b] = $this->JfReq($path, 'GET', $timeout);
         if ($c !== 200) {
             return null;
         }
@@ -1102,6 +1103,14 @@ class PlexMediathek extends IPSModuleStrict
             'ssl'  => ['verify_peer' => false, 'verify_peer_name' => false],
         ]);
         $base = rtrim($this->P('ServerURL'), '/');
+        if ($toPlayer) {
+            // Player not known to the server (other subnet, server in Docker): talk to the player directly
+            $direct = $this->PlayerDirectURL();
+            if ($direct !== '') {
+                $this->SendDebug('Plex', 'direct to player: ' . $direct, 0);
+                $base = $direct;
+            }
+        }
         $body = @file_get_contents($base . $path, false, $ctx);
         $code = 0;
         foreach ($http_response_header ?? [] as $line) {
@@ -1115,12 +1124,12 @@ class PlexMediathek extends IPSModuleStrict
         return [$code, $body === false ? '' : $body];
     }
 
-    private function PlexJson(string $path): ?array
+    private function PlexJson(string $path, int $timeout = 8): ?array
     {
         if ($this->P('Token') === '') {
             return null;
         }
-        [$code, $body] = $this->Plex($path);
+        [$code, $body] = $this->Plex($path, 'GET', false, $timeout);
         if ($code !== 200) {
             return null;
         }
@@ -1148,6 +1157,154 @@ class PlexMediathek extends IPSModuleStrict
         return $info;
     }
 
+    /** Devices of the Plex account (plex.tv resources with presence), cached 10 s. @return array<int,array> */
+    private function PlexResources(): array
+    {
+        $token = $this->P('Token');
+        if ($token === '' || $this->JF()) {
+            return [];
+        }
+        $buf = 'Resources' . ($this->alt ? 'Alt' : '');
+        $c = json_decode($this->GetBuffer($buf), true);
+        if (is_array($c) && ($c['t'] ?? 0) > time() - 10 && is_array($c['r'] ?? null)) {
+            return $c['r'];
+        }
+        $ctx = stream_context_create(['http' => ['timeout' => 6, 'ignore_errors' => true, 'header' =>
+            "Accept: application/json\r\nX-Plex-Token: $token\r\nX-Plex-Client-Identifier: symcon-plexmediathek-" . $this->InstanceID . "\r\n"]]);
+        $res = json_decode((string)@file_get_contents('https://plex.tv/api/v2/resources?includePresence=1', false, $ctx), true);
+        $res = is_array($res) ? array_values(array_filter($res, 'is_array')) : [];
+        $this->SetBuffer($buf, (string)json_encode(['t' => time(), 'r' => $res]));
+        return $res;
+    }
+
+    /** plex.tv entry of the selected player (null if unknown). */
+    private function PlayerResource(): ?array
+    {
+        $id = $this->P('PlayerID');
+        foreach ($id === '' ? [] : $this->PlexResources() as $r) {
+            if ((string)($r['clientIdentifier'] ?? '') === $id) {
+                return $r;
+            }
+        }
+        return null;
+    }
+
+    /** True if the selected player is connected to the Plex server (GDM / /clients). */
+    private function PlayerAtServer(): bool
+    {
+        $id = $this->P('PlayerID');
+        foreach ($id === '' ? [] : ($this->PlexJson('/clients')['Server'] ?? []) as $c) {
+            if ((string)$c['machineIdentifier'] === $id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Direct address of the selected player (e.g. http://192.168.1.50:32500) if the Plex server does not see it
+     * (other subnet, server in Docker), but plex.tv reports it online with a local connection; '' otherwise.
+     */
+    private function PlayerDirectURL(): string
+    {
+        if ($this->JF() || $this->PlayerAtServer()) {
+            return '';
+        }
+        $r = $this->PlayerResource();
+        if ($r === null || empty($r['presence']) || !in_array('player', explode(',', (string)($r['provides'] ?? '')), true)) {
+            return '';
+        }
+        // plex.tv presence can lag behind (TV just switched off): only use an address that answers right now
+        $buf = 'Direct' . ($this->alt ? 'Alt' : '');
+        $c = json_decode($this->GetBuffer($buf), true);
+        if (is_array($c) && ($c['t'] ?? 0) > time() - 10 && ($c['id'] ?? '') === $this->P('PlayerID')) {
+            return (string)($c['u'] ?? '');
+        }
+        $cons = $r['connections'] ?? [];
+        usort($cons, fn ($a, $b) => (int)!empty($b['local']) <=> (int)!empty($a['local']));   // local first
+        $found = '';
+        foreach ($cons as $con) {
+            $uri = rtrim((string)($con['uri'] ?? ''), '/');
+            if ($uri === '' || !empty($con['relay'])) {
+                continue;
+            }
+            [$code] = $this->Http('GET', $uri . '/resources', '', ['Accept: application/json', 'X-Plex-Token: ' . $this->P('Token'),
+                'X-Plex-Client-Identifier: symcon-plexmediathek-' . $this->InstanceID], 2);
+            if ($code === 200) {
+                $found = $uri;
+                break;
+            }
+        }
+        $this->SetBuffer($buf, (string)json_encode(['t' => time(), 'id' => $this->P('PlayerID'), 'u' => $found]));
+        return $found;
+    }
+
+    /** Player check for the diagnosis output: server connection and plex.tv entries, without token. */
+    public function Diagnose(): string
+    {
+        $lines = [];
+        foreach ([0, 1] as $srv) {
+            if ($srv === 1 && !$this->AltOn()) {
+                break;
+            }
+            $this->UseServer($srv);
+            $lines[] = '== ' . $this->Srv() . ' (' . $this->Translate('server') . ' ' . ($srv + 1) . ') ==';
+            $id = $this->P('PlayerID');
+            $lines[] = $this->Translate('Selected player') . ': ' . ($id === '' ? '-' : $id)
+                . (trim($this->ReadPropertyString($srv === 1 ? 'AltPlayerManual' : 'PlayerManual')) !== '' ? ' (' . $this->Translate('manual') . ')' : '');
+            if ($this->JF()) {
+                $info = $this->JfJson('/System/Info/Public');
+                $lines[] = $this->Translate('Server') . ': ' . ($info === null ? $this->Translate('not reachable') : ($info['ServerName'] ?? '?') . ' ' . ($info['Version'] ?? ''));
+                foreach ($this->JfJson('/Sessions') ?? [] as $s) {
+                    $lines[] = sprintf('  %s – %s | %s | %s: %s%s', $s['DeviceName'] ?? '?', $s['Client'] ?? '?', $s['DeviceId'] ?? '?',
+                        $this->Translate('remote control'), empty($s['SupportsRemoteControl']) ? $this->Translate('no') : $this->Translate('yes'),
+                        (string)($s['DeviceId'] ?? '') === $id ? '  ◀' : '');
+                }
+                continue;
+            }
+            $mc = $this->PlexJson('/');
+            $lines[] = $this->Translate('Server') . ': ' . ($mc === null ? $this->Translate('not reachable or token wrong') : ($mc['friendlyName'] ?? '?') . ' ' . ($mc['version'] ?? ''));
+            $lines[] = $this->Translate('Players seen by the server (/clients)') . ':';
+            $n = 0;
+            foreach ($this->PlexJson('/clients')['Server'] ?? [] as $c) {
+                $n++;
+                $lines[] = sprintf('  %s – %s | %s | %s%s', $c['name'] ?? '?', $c['product'] ?? '?', $c['machineIdentifier'] ?? '?',
+                    $c['address'] ?? '?', (string)($c['machineIdentifier'] ?? '') === $id ? '  ◀' : '');
+            }
+            if ($n === 0) {
+                $lines[] = '  ' . $this->Translate('none');
+            }
+            $lines[] = $this->Translate('Devices of the Plex account (plex.tv)') . ':';
+            $res = $this->PlexResources();
+            foreach ($res as $r) {
+                if (str_contains((string)($r['provides'] ?? ''), 'server')) {
+                    continue;
+                }
+                $local = false;
+                foreach ($r['connections'] ?? [] as $con) {
+                    $local = $local || !empty($con['local']);
+                }
+                $lines[] = sprintf('  %s – %s %s | %s | provides: %s | online: %s | %s: %s%s', $r['name'] ?? '?', $r['product'] ?? '?',
+                    $r['platform'] ?? '', $r['clientIdentifier'] ?? '?', $r['provides'] ?? '-',
+                    empty($r['presence']) ? $this->Translate('no') : $this->Translate('yes'),
+                    $this->Translate('local address'), $local ? $this->Translate('yes') : $this->Translate('no'),
+                    (string)($r['clientIdentifier'] ?? '') === $id ? '  ◀' : '');
+            }
+            if ($res === []) {
+                $lines[] = '  ' . $this->Translate('none (plex.tv not reachable or token wrong)');
+            }
+            if ($id !== '') {
+                $direct = $this->PlayerDirectURL();
+                $lines[] = $this->Translate('Control path') . ': ' . ($this->PlayerAtServer() ? $this->Translate('via the Plex server')
+                    : ($direct !== '' ? $this->Translate('directly to the player') . ' (' . parse_url($direct, PHP_URL_PORT) . ')' : $this->Translate('none – player not reachable')));
+            }
+        }
+        $this->UseServer(0);
+        $lines[] = '';
+        $lines[] = $this->Translate('No token in this output. Check IDs and names before posting it.');
+        return implode("\n", $lines);
+    }
+
     /** Players of the account (plex.tv) and players connected to the server. @return array<string,string> id => name */
     private function FindPlayers(): array
     {
@@ -1167,9 +1324,7 @@ class PlexMediathek extends IPSModuleStrict
             }
             return $players;
         }
-        $ctx = stream_context_create(['http' => ['timeout' => 6, 'ignore_errors' => true, 'header' =>
-            "Accept: application/json\r\nX-Plex-Token: $token\r\nX-Plex-Client-Identifier: symcon-plexmediathek-" . $this->InstanceID . "\r\n"]]);
-        $res = json_decode((string)@file_get_contents('https://plex.tv/api/v2/resources?includePresence=1', false, $ctx), true);
+        $res = $this->PlexResources();
         // Devices that only report "client" (e.g. Fire TV / Android TV without „Advertise as player“) are listed
         // after the real players with a hint, so they can be recognised and the setting can be switched on.
         $clientsOnly = [];
@@ -1227,13 +1382,8 @@ class PlexMediathek extends IPSModuleStrict
         if ($this->JF()) {
             return $this->JfSession() !== null;
         }
-        $id = $this->P('PlayerID');
-        foreach ($this->PlexJson('/clients')['Server'] ?? [] as $c) {
-            if ((string)$c['machineIdentifier'] === $id) {
-                return true;
-            }
-        }
-        return false;
+        // Connected to the server, or online at plex.tv with a direct address (server does not see it)
+        return $this->PlayerAtServer() || $this->PlayerDirectURL() !== '';
     }
 
     // ------------------------------------------------------------------ TV
@@ -1907,6 +2057,11 @@ class PlexMediathek extends IPSModuleStrict
         return false;
     }
 
+    private function ListTimeout(): int
+    {
+        return max(5, min(120, $this->ReadPropertyInteger('ListTimeout')));
+    }
+
     private function Items(string $key, bool &$stale = false): array
     {
         $file = $this->Dir() . 'list_' . $key . '.json';
@@ -1918,10 +2073,10 @@ class PlexMediathek extends IPSModuleStrict
         }
         if ($this->JF()) {
             $mc = $this->JfJson('/Users/' . $this->JfUser() . '/Items?ParentId=' . $key . '&Recursive=true&IncludeItemTypes=Movie,Series,Video'
-                . '&Fields=' . self::JF_FIELDS . '&EnableImageTypes=Primary,Backdrop&ImageTypeLimit=1');
+                . '&Fields=' . self::JF_FIELDS . '&EnableImageTypes=Primary,Backdrop&ImageTypeLimit=1', $this->ListTimeout());
             $l = $mc === null ? null : array_map([$this, 'JfEntry'], $mc['Items'] ?? []);
         } else {
-            $mc = $this->PlexJson('/library/sections/' . $key . '/all?includeGuids=0');
+            $mc = $this->PlexJson('/library/sections/' . $key . '/all?includeGuids=0', $this->ListTimeout());
             $l = $mc === null ? null : array_map([$this, 'Entry'], $mc['Metadata'] ?? []);
         }
         // Server not reachable, or still starting (empty answer although the last list was full):

@@ -97,6 +97,10 @@ oder in deinem Router / NAS.
   Läuft der Plex-Server in Docker, Netzwerkmodus `host` verwenden, sonst findet er die Player im LAN nicht.
 - Im Feld **„Player-ID von Hand“** kann die Kennung eines Players direkt eingetragen werden (hat Vorrang vor der Liste),
   z. B. `machineIdentifier` aus `http://<server>:32400/clients?X-Plex-Token=…`.
+- Sieht der Plex-Server den Player nicht (anderes Subnetz, Server in Docker), meldet der Player sich aber bei plex.tv,
+  steuert die Mediathek ihn **direkt** über seine lokale Adresse an.
+- Knopf **„Player-Diagnose (für Support)“** zeigt, welche Player Server und Plex-Konto kennen – ohne Token, für Forenfragen.
+- **Zeitlimit zum Laden einer Bibliothek** (Standard 20 s) unter den Anzeige-Einstellungen; bei sehr großen Bibliotheken erhöhen.
 
 ## Fernseher einschalten
 
@@ -175,6 +179,7 @@ Skripte zum Einschalten bzw. App-Starten bekommen `$_IPS['ACTION']` (`PowerOn` /
 | `PLEXMT_Command(int $id, string $Command)` | `play`, `pause`, `stop`, `skipNext`, `skipPrevious`, `stepForward`, `stepBack` |
 | `PLEXMT_PreloadCovers(int $id)` | Alle fehlenden Cover in den Zwischenspeicher laden |
 | `PLEXMT_TestConnection(int $id)` | Server und Player prüfen |
+| `PLEXMT_Diagnose(int $id)` | Player-Diagnose ohne Token: Player am Server, Geräte des Plex-Kontos (provides, online, lokale Adresse), Steuerweg |
 | `PLEXMT_PairTV(int $id)` | LG webOS eingebaut: mit dem TV koppeln (am TV bestätigen) |
 | `PLEXMT_TestTV(int $id)` | LG webOS eingebaut: Verbindung prüfen, App im Vordergrund |
 | `PLEXMT_GetAnnouncement(int $id, string $Context)` | Durchsage-Schnittstelle v1 (JSON `{"version":1,"source",…,"items":[{"topic","text","severity","reason"}]}`) |

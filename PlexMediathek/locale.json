@@ -25,7 +25,6 @@
             "Starting Plex … (%s)": "Plex wird gestartet … (%s)",
             "Too many wrong attempts – please wait %d min": "Zu viele Fehlversuche – bitte %d min warten",
             "Wrong code": "Falscher Code",
-
             "Loading …": "Lade …",
             "Plex not reachable": "Plex nicht erreichbar",
             "No titles": "Keine Titel",
@@ -66,7 +65,6 @@
             "Ready": "Bereit",
             "Lock again": "Wieder sperren",
             "Library on %s with %s": "Mediathek auf %s mit %s",
-
             "Plex Media Server": "Plex Media Server",
             "Media server (Plex or Jellyfin)": "Medienserver (Plex oder Jellyfin)",
             "Search servers in the network": "Server im Netzwerk suchen",
@@ -135,7 +133,6 @@
             "Please select a player.": "Bitte einen Player auswählen.",
             "The PIN must have exactly 4 digits.": "Die PIN muss genau 4 Ziffern haben.",
             "Libraries are marked „PIN required“ but no PIN is set – they stay locked.": "Bibliotheken sind auf „PIN nötig“ gesetzt, aber keine PIN eingetragen – sie bleiben gesperrt.",
-
             "Plex server": "Plex-Server",
             "The Plex server %s is not reachable.": "Der Plex-Server %s ist nicht erreichbar.",
             "Now playing on the TV: %s.": "Am Fernseher läuft gerade %s.",
@@ -232,7 +229,26 @@
             "not advertised as player": "nicht als Player angekündigt",
             "This device does not allow remote control: in the Plex app on the device enable „Advertise as player“ (settings, advanced), restart the app and reopen this form.": "Dieses Gerät erlaubt keine Fernsteuerung: in der Plex-App auf dem Gerät „Als Player ankündigen“ (Einstellungen, Erweitert) einschalten, App neu starten und dieses Formular neu öffnen.",
             "Device missing or marked „not advertised as player“ (e.g. Fire TV, Android TV)? In the Plex app on the device enable „Advertise as player“ (settings, advanced), keep the app open and reopen this form.": "Gerät fehlt oder ist mit „nicht als Player angekündigt“ markiert (z. B. Fire TV, Android TV)? In der Plex-App auf dem Gerät „Als Player ankündigen“ (Einstellungen, Erweitert) einschalten, App offen lassen und dieses Formular neu öffnen.",
-            "Player ID entered manually (optional, overrides the list)": "Player-ID von Hand (optional, hat Vorrang vor der Liste)"
+            "Player ID entered manually (optional, overrides the list)": "Player-ID von Hand (optional, hat Vorrang vor der Liste)",
+            "server": "Server",
+            "Selected player": "Gewählter Player",
+            "manual": "von Hand",
+            "Server": "Server",
+            "not reachable": "nicht erreichbar",
+            "remote control": "Fernsteuerung",
+            "not reachable or token wrong": "nicht erreichbar oder Token falsch",
+            "Players seen by the server (/clients)": "Player, die der Server sieht (/clients)",
+            "none": "keine",
+            "Devices of the Plex account (plex.tv)": "Geräte des Plex-Kontos (plex.tv)",
+            "local address": "lokale Adresse",
+            "none (plex.tv not reachable or token wrong)": "keine (plex.tv nicht erreichbar oder Token falsch)",
+            "Control path": "Steuerweg",
+            "via the Plex server": "über den Plex-Server",
+            "directly to the player": "direkt zum Player",
+            "none – player not reachable": "keiner – Player nicht erreichbar",
+            "No token in this output. Check IDs and names before posting it.": "Diese Ausgabe enthält keinen Token. Vor dem Posten Kennungen und Namen prüfen.",
+            "Time limit for loading a library": "Zeitlimit zum Laden einer Bibliothek",
+            "Player diagnosis (for support)": "Player-Diagnose (für Support)"
         }
     }
 }

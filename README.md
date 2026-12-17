@@ -87,7 +87,10 @@ form, open the Plex app on the TV (same Plex account) and reopen the form.
 **“Advertise as player”** (settings → advanced), restart the app, keep it open and reopen the form. If the Plex server runs
 in Docker, use network mode `host`, otherwise it cannot discover players in the LAN. The field **“Player ID entered
 manually”** takes a player identifier directly (overrides the list), e.g. the `machineIdentifier` from
-`http://<server>:32400/clients?X-Plex-Token=…`.
+`http://<server>:32400/clients?X-Plex-Token=…`. If the Plex server does not see the player (other subnet,
+server in Docker) but the player is online at plex.tv, the library controls it **directly** via its local address. The
+button **“Player diagnosis (for support)”** lists the players known to the server and the Plex account – without token.
+**Time limit for loading a library** (default 20 s) can be raised for very large libraries.
 
 ## Switching on the TV
 
@@ -162,6 +165,7 @@ Scripts for switching on / starting the app receive `$_IPS['ACTION']` (`PowerOn`
 | `PLEXMT_Command(int $id, string $Command)` | `play`, `pause`, `stop`, `skipNext`, `skipPrevious`, `stepForward`, `stepBack` |
 | `PLEXMT_PreloadCovers(int $id)` | Loads all missing covers into the cache |
 | `PLEXMT_TestConnection(int $id)` | Checks server and player |
+| `PLEXMT_Diagnose(int $id)` | Player diagnosis without token: players at the server, devices of the Plex account (provides, online, local address), control path |
 | `PLEXMT_PairTV(int $id)` | LG webOS built in: pair with the TV (confirm on the TV) |
 | `PLEXMT_TestTV(int $id)` | LG webOS built in: check the connection, app in the foreground |
 | `PLEXMT_GetAnnouncement(int $id, string $Context)` | Announcement interface v1 (JSON `{"version":1,"source",…,"items":[{"topic","text","severity","reason"}]}`) |
