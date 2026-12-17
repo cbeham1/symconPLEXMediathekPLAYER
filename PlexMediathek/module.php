@@ -4041,7 +4041,7 @@ class PlexMediathek extends IPSModuleStrict
                     . '<div style="font-size:clamp(10px,2cqh,13px);color:#c7d2db;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' . $esc($d['ptitles'][$i] ?? '') . '</div></div>';
             }
             $new = '<div style="' . $card . '"><div style="' . $lab . '">' . $esc(sprintf($this->Translate('New this week · %d'), (int)($d['new'] ?? 0))) . '</div>'
-                . '<div style="flex:1;min-height:0;display:flex;gap:clamp(6px,1.4cqh,12px);align-items:flex-end;margin-top:clamp(8px,2cqh,14px);container-type:size">' . $row . '</div></div>';
+                . '<div style="flex:1;min-height:0;display:flex;gap:clamp(6px,1.4cqh,12px);align-items:center;margin-top:clamp(8px,2cqh,14px);container-type:size">' . $row . '</div></div>';
             $kidsVar = @$this->GetIDForIdent('KidsToday');
             if ($kidsVar !== false && trim($this->ReadPropertyString('KidsUsers')) !== '') {
                 $min = (int)GetValueInteger($kidsVar);
@@ -4049,16 +4049,16 @@ class PlexMediathek extends IPSModuleStrict
                 $pct = $limit > 0 ? min(100, (int)round($min / $limit * 100)) : 0;
                 $col = $limit > 0 && $min >= $limit ? '#ff6b6b' : ($limit > 0 && $min >= $limit * .75 ? '#ffd08b' : '#80e3ba');
                 $last = '<div style="' . $card . '"><div style="' . $lab . '">' . $esc($this->Translate("Kids' screen time today")) . '</div>'
-                    . '<div style="margin-top:auto;font-size:clamp(28px,10cqh,60px);font-weight:700;color:' . $col . '">' . $min
-                    . ' <span style="font-size:.4em;color:#9fb0bf;font-weight:400">' . $esc($limit > 0 ? sprintf($this->Translate('of %d min'), $limit) : 'min') . '</span></div>'
-                    . ($limit > 0 ? '<div style="position:absolute;right:clamp(10px,3cqh,20px);bottom:clamp(10px,3cqh,20px);width:clamp(46px,16cqh,96px);aspect-ratio:1;border-radius:50%;background:conic-gradient(' . $col . ' 0 ' . $pct . '%,#ffffff1a 0)"><div style="position:absolute;inset:18%;border-radius:50%;background:#161e27"></div></div>' : '')
+                    . ($limit > 0 ? '<div style="margin:auto 0;align-self:center;width:clamp(56px,22cqh,130px);aspect-ratio:1;border-radius:50%;position:relative;background:conic-gradient(' . $col . ' 0 ' . $pct . '%,#ffffff1a 0)"><div style="position:absolute;inset:14%;border-radius:50%;background:#161e27;display:flex;align-items:center;justify-content:center;font-size:clamp(12px,3cqh,20px);color:#c7d2db">' . $pct . ' %</div></div>' : '')
+                    . '<div style="margin-top:auto;font-size:clamp(26px,8cqh,52px);font-weight:700;color:' . $col . ';line-height:1">' . $min . ' min</div>'
+                    . '<div style="font-size:clamp(11px,2.3cqh,15px);color:#9fb0bf;margin-top:4px">' . $esc($limit > 0 ? sprintf($this->Translate('of %d min'), $limit) : '') . '</div>'
                     . '</div>';
             } else {
                 $last = '<div style="' . $card . '"><div style="' . $lab . '">' . $esc($this->Translate('Library')) . '</div>'
                     . '<div style="margin-top:auto;font-size:clamp(28px,10cqh,60px);font-weight:700">' . (int)($d['total'] ?? 0)
                     . ' <span style="font-size:.4em;color:#9fb0bf;font-weight:400">' . $esc($this->Translate('titles')) . '</span></div></div>';
             }
-            return $css . '<div class="pmt" style="background:#0e1319;container-type:size"><div style="position:absolute;inset:0;padding:clamp(10px,2.4cqh,18px);display:grid;grid-template-columns:1.1fr 1.45fr .8fr;grid-template-rows:1fr 1fr;gap:clamp(8px,2cqh,14px)">'
+            return $css . '<div class="pmt" style="background:#0e1319;container-type:size"><div style="position:absolute;inset:0;padding:clamp(10px,2.4cqh,18px);display:grid;grid-template-columns:1fr 1.75fr .7fr;grid-template-rows:1fr 1fr;gap:clamp(8px,2cqh,14px)">'
                 . $hi . $cw . $new . $last . '</div></div>';
         }
         if ($style === 5 && $z === 'idle' && ($d['slides'] ?? []) !== []) {
