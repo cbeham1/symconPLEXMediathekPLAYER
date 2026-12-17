@@ -2637,8 +2637,8 @@ class PlexMediathek extends IPSModuleStrict
         $d = $z === 'err' ? (json_decode($this->GetBuffer('Idle'), true) ?: ['new' => 0, 'posters' => [], 'tip' => null]) : $this->IdleData($style);
         $jf = $this->ReadPropertyInteger('ServerType') === 1;
         $logo = $jf
-            ? '<svg viewBox="0 0 92 32" style="height:clamp(20px,2vw,28px)"><defs><linearGradient id="pmtjg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#aa5cc3"/><stop offset="1" stop-color="#00a4dc"/></linearGradient></defs><text x="0" y="24" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" fill="url(#pmtjg)">jellyfin</text></svg>'
-            : '<svg viewBox="0 0 66 32" style="height:clamp(20px,2vw,28px)"><text x="0" y="25" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="700" fill="#fff" letter-spacing="-.5">ple</text><polygon points="44,10.5 50.5,10.5 57,17.75 50.5,25 44,25 50.5,17.75" fill="#e5a00d"/><polygon points="53.8,14.2 57.5,10.5 64,10.5 57,17.75" fill="#fff"/><polygon points="57,17.75 64,25 57.5,25 53.8,21.3" fill="#fff"/></svg>';
+            ? '<svg viewBox="0 0 92 32" style="height:clamp(22px,3.2vw,44px);width:clamp(63px,9.2vw,126px);align-self:flex-start;flex:none"><defs><linearGradient id="pmtjg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#aa5cc3"/><stop offset="1" stop-color="#00a4dc"/></linearGradient></defs><text x="0" y="24" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" fill="url(#pmtjg)">jellyfin</text></svg>'
+            : '<svg viewBox="0 0 66 32" style="height:clamp(22px,3.2vw,44px);width:clamp(45px,6.6vw,91px);align-self:flex-start;flex:none"><text x="0" y="25" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="700" fill="#fff" letter-spacing="-.5">ple</text><polygon points="44,10.5 50.5,10.5 57,17.75 50.5,25 44,25 50.5,17.75" fill="#e5a00d"/><polygon points="53.8,14.2 57.5,10.5 64,10.5 57,17.75" fill="#fff"/><polygon points="57,17.75 64,25 57.5,25 53.8,21.3" fill="#fff"/></svg>';
         $tvName = $this->PlayerName();
         $power = $this->PowerState();
         $server = trim($this->ReadPropertyString('ServerTitle')) ?: ($this->ServerInfo()['name'] ?? $this->Srv());
@@ -2654,13 +2654,13 @@ class PlexMediathek extends IPSModuleStrict
         $sub = $z === 'err' ? $this->Translate('The media server does not answer.') : ($z === 'lock' ? $stateText . ' · ' . $this->Translate('details are protected by PIN')
             : sprintf($this->Translate('Nothing is playing on %s right now.'), $tvName));
         $css = '<style>.pmt{position:relative;height:100%;min-height:190px;border-radius:14px;overflow:hidden;color:#eef3f8;font-family:Segoe UI,Arial,sans-serif;box-sizing:border-box}'
-            . '.pmt *{box-sizing:border-box}.pmt-h{font-size:clamp(19px,2.2vw,34px);font-weight:700;line-height:1.15;letter-spacing:-.01em}'
-            . '.pmt-u{font-size:clamp(13px,1.1vw,16px);color:#b6c3cf}.pmt-cs{display:flex;gap:8px;flex-wrap:wrap}'
-            . '.pmt-chip{display:inline-flex;align-items:center;gap:7px;font-size:clamp(12px,1vw,14px);padding:4px 11px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff1f;color:#d3dde6;white-space:nowrap}'
-            . '.pmt-chip i{width:8px;height:8px;border-radius:50%;display:inline-block}'
+            . '.pmt *{box-sizing:border-box}.pmt-h{font-size:clamp(20px,3.6vw,54px);font-weight:700;line-height:1.15;letter-spacing:-.01em}'
+            . '.pmt-u{font-size:clamp(13px,1.7vw,24px);color:#b6c3cf}.pmt-cs{display:flex;gap:8px;flex-wrap:wrap}'
+            . '.pmt-chip{display:inline-flex;align-items:center;gap:8px;font-size:clamp(12px,1.25vw,18px);padding:clamp(4px,.5vw,8px) clamp(10px,1.1vw,16px);border-radius:999px;background:#ffffff14;border:1px solid #ffffff1f;color:#d3dde6;white-space:nowrap}'
+            . '.pmt-chip i{width:.6em;height:.6em;border-radius:50%;display:inline-block}'
             . '.pmt-film{position:absolute;left:0;right:0;bottom:0;height:16px;background:#05080bdd;background-image:repeating-linear-gradient(90deg,transparent 0 10px,#ffffff2a 10px 20px,transparent 20px 30px);background-size:30px 6px;background-repeat:repeat-x;background-position:0 5px}'
             . '@keyframes pmtkb{from{transform:scale(1) translate(0,0)}to{transform:scale(1.12) translate(-3%,-2%)}}@keyframes pmtbl{50%{opacity:.25}}</style>';
-        $text = '<div style="display:flex;flex-direction:column;gap:10px;min-width:0">' . $logo . '<div class="pmt-h">' . $esc($head) . '</div><div class="pmt-u">' . $esc($sub) . '</div><div class="pmt-cs">' . $chips . '</div></div>';
+        $text = '<div style="display:flex;flex-direction:column;gap:clamp(8px,1.2vw,18px);min-width:0">' . $logo . '<div class="pmt-h">' . $esc($head) . '</div><div class="pmt-u">' . $esc($sub) . '</div><div class="pmt-cs">' . $chips . '</div></div>';
         $pad = 'padding:clamp(14px,1.6vw,26px)';
 
         if ($style === 1 && $z === 'idle' && is_array($d['tip'] ?? null)) {
@@ -2686,9 +2686,9 @@ class PlexMediathek extends IPSModuleStrict
                 . '<div style="position:absolute;inset:0;background:linear-gradient(90deg,#0c1117f5 0%,#0c1117cc 42%,#0c111740 100%),linear-gradient(0deg,#0c1117 0%,#0c111700 55%)"></div>'
                 . '<div style="position:absolute;top:clamp(12px,1.4vw,20px);left:clamp(14px,1.6vw,26px);right:clamp(14px,1.6vw,26px);display:flex;justify-content:space-between;align-items:center;gap:10px">' . $logo . '<div class="pmt-cs">' . $chips . '</div></div>'
                 . '<div style="position:absolute;inset:0;' . $pad . ';display:flex;flex-direction:column;justify-content:flex-end;gap:8px;max-width:64%">'
-                . '<div style="color:#e5a00d;font-weight:700;letter-spacing:1.3px;font-size:11px">' . $esc(mb_strtoupper($this->Translate('Tip for today') . ' · ' . $this->Translate('not yet watched'))) . '</div>'
+                . '<div style="color:#e5a00d;font-weight:700;letter-spacing:.14em;font-size:clamp(11px,1.1vw,16px)">' . $esc(mb_strtoupper($this->Translate('Tip for today') . ' · ' . $this->Translate('not yet watched'))) . '</div>'
                 . '<div class="pmt-h">' . $esc($t['t']) . '</div><div class="pmt-cs">' . implode('', $meta) . '</div>'
-                . ($t['s'] !== '' ? '<div style="font-size:clamp(12px,1vw,14px);color:#c7d2db;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' . $esc($t['s']) . '</div>' : '')
+                . ($t['s'] !== '' ? '<div style="font-size:clamp(13px,1.4vw,20px);color:#c7d2db;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">' . $esc($t['s']) . '</div>' : '')
                 . '</div></div>';
         }
         if ($style === 2) {
@@ -2700,18 +2700,18 @@ class PlexMediathek extends IPSModuleStrict
                 . '<div style="position:absolute;top:0;left:0;right:0;height:14%;background:repeating-linear-gradient(90deg,#6d1120 0 18px,#8b1a2a 18px 30px);box-shadow:0 6px 14px #000a;border-bottom:3px solid #c9a24a"></div>'
                 . '<div style="position:absolute;inset:14% 28% 0 28%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:radial-gradient(ellipse at 50% 30%,#ffe7a833,transparent 65%)">'
                 . '<div style="border:2px solid #c9a24a;border-radius:10px;padding:8px 18px;background:#1a0c08;box-shadow:0 0 0 4px #1a0c08,0 0 24px #e5a00d55">'
-                . '<div class="pmt-h" style="font-size:clamp(16px,1.7vw,26px);color:#ffe7a8;text-shadow:0 0 12px #e5a00d99">' . $esc($sign) . '</div>'
+                . '<div class="pmt-h" style="font-size:clamp(18px,3vw,46px);color:#ffe7a8;text-shadow:0 0 12px #e5a00d99">' . $esc($sign) . '</div>'
                 . '<div style="display:flex;gap:9px;justify-content:center;margin-top:6px">' . str_repeat('<i style="width:7px;height:7px;border-radius:50%;background:#ffd36b;box-shadow:0 0 8px #ffd36b;animation:pmtbl 1.6s infinite"></i><i style="width:7px;height:7px;border-radius:50%;background:#ffd36b;box-shadow:0 0 8px #ffd36b;animation:pmtbl 1.6s .8s infinite"></i>', 4) . '</div></div>'
                 . '<div class="pmt-u" style="color:#e9d3b0">' . $esc($line) . '</div>' . $logo . '</div></div>';
         }
         if ($style === 3) {
             return $css . '<div class="pmt" style="background:radial-gradient(ellipse at 50% 120%,#1c3a55,#0c1117 65%)">'
                 . '<div style="position:absolute;inset:0;display:flex;align-items:center;gap:clamp(16px,3vw,44px);' . $pad . '">'
-                . '<svg viewBox="0 0 220 170" style="height:78%;max-height:190px;flex:none;filter:drop-shadow(0 0 18px #4fb0ef55)"><defs><linearGradient id="pmtsc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b3550"/><stop offset="1" stop-color="#0d1824"/></linearGradient></defs>'
+                . '<svg viewBox="0 0 220 170" style="height:62%;max-height:360px;flex:none;filter:drop-shadow(0 0 22px #4fb0ef55)"><defs><linearGradient id="pmtsc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b3550"/><stop offset="1" stop-color="#0d1824"/></linearGradient></defs>'
                 . '<rect x="8" y="8" width="204" height="124" rx="12" fill="url(#pmtsc)" stroke="#4fb0ef" stroke-width="3"/><path d="M28 28 L90 28" stroke="#ffffff22" stroke-width="6" stroke-linecap="round"/>'
                 . '<g transform="translate(95,52)"><polygon points="0,0 14,0 30,18 14,36 0,36 16,18" fill="' . ($z === 'err' ? '#ff5a4f' : '#e5a00d') . '"/></g><rect x="96" y="134" width="28" height="14" fill="#4fb0ef"/><rect x="66" y="148" width="88" height="8" rx="4" fill="#4fb0ef"/></svg>'
-                . '<div style="display:flex;flex-direction:column;gap:10px;min-width:0"><div style="font-size:clamp(34px,4.6vw,68px);font-weight:300;letter-spacing:1px;line-height:1">' . date('H:i') . '</div>'
-                . '<div class="pmt-h" style="font-size:clamp(16px,1.6vw,24px)">' . $esc($head) . '</div><div class="pmt-cs">' . $chips . '</div></div></div></div>';
+                . '<div style="display:flex;flex-direction:column;gap:10px;min-width:0"><div style="font-size:clamp(36px,7vw,110px);font-weight:300;letter-spacing:1px;line-height:1">' . date('H:i') . '</div>'
+                . '<div class="pmt-h" style="font-size:clamp(17px,2.6vw,38px)">' . $esc($head) . '</div><div class="pmt-cs">' . $chips . '</div></div></div></div>';
         }
         // style 0 (and fallback): new titles
         $right = '';
@@ -2724,13 +2724,16 @@ class PlexMediathek extends IPSModuleStrict
             $n = count($d['posters']);
             foreach ($d['posters'] as $i => $img) {
                 $k = $n < 5 ? $i + intdiv(5 - $n, 2) : $i;
-                $fan .= '<img src="' . $img . '" style="width:21%;margin:0 -2.4%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;box-shadow:0 10px 26px #000b;transform:' . $rot[$k] . ';position:relative;z-index:' . $z0[$k] . '">';
+                $fan .= '<img src="' . $img . '" style="height:100%;width:auto;max-width:24%;margin:0 -3%;aspect-ratio:2/3;object-fit:cover;border-radius:clamp(6px,.8vw,12px);box-shadow:0 14px 34px #000c;transform:' . $rot[$k] . ';position:relative;z-index:' . $z0[$k] . '">';
             }
-            $right = '<div style="flex:none;width:46%;height:100%;position:relative"><div style="position:absolute;top:0;right:4px;color:#e5a00d;font-weight:700;letter-spacing:1.2px;font-size:11px">'
-                . $esc(mb_strtoupper($this->Translate('New in the library'))) . '</div><div style="position:absolute;inset:22px 0 18px 0;display:flex;justify-content:center;align-items:center">' . $fan . '</div></div>';
+            $right = '<div style="flex:none;width:52%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,1.4vw,20px)">'
+                . '<div style="color:#e5a00d;font-weight:700;letter-spacing:.14em;font-size:clamp(11px,1.1vw,16px)">' . $esc(mb_strtoupper($this->Translate('New in the library'))) . '</div>'
+                . '<div style="height:66%;width:100%;display:flex;justify-content:center;align-items:center">' . $fan . '</div></div>';
         }
-        return $css . '<div class="pmt" style="background:radial-gradient(circle at 82% 18%,#e5a00d40,transparent 45%),radial-gradient(circle at 8% 95%,#00a4dc2e,transparent 50%),linear-gradient(135deg,#161e28,#0c1117)">'
-            . '<div style="position:absolute;inset:0;display:flex;gap:24px;align-items:center;' . $pad . '"><div style="flex:1;min-width:0">' . $text . '</div>' . $right . '</div><div class="pmt-film"></div></div>';
+        $glow = ($z === 'idle' && ($d['posters'] ?? []) !== []) ? '<div style="position:absolute;inset:-10%;background:url(' . $d['posters'][0] . ') center/cover;filter:blur(48px) saturate(1.3);opacity:.32"></div>' : '';
+        return $css . '<div class="pmt" style="background:radial-gradient(circle at 82% 18%,#e5a00d40,transparent 45%),radial-gradient(circle at 8% 95%,#00a4dc2e,transparent 50%),linear-gradient(135deg,#161e28,#0c1117)">' . $glow
+            . '<div style="position:absolute;inset:0;background:linear-gradient(90deg,#0c1117e6 0%,#0c111799 45%,#0c111740 100%)"></div>'
+            . '<div style="position:absolute;inset:0;display:flex;gap:clamp(16px,3vw,48px);align-items:center;padding:clamp(16px,3vw,56px) clamp(16px,3vw,56px) clamp(24px,3.4vw,60px)"><div style="flex:1;min-width:0">' . $text . '</div>' . $right . '</div><div class="pmt-film"></div></div>';
     }
 
     /** Plex session on the selected player as display data (null = none). */
