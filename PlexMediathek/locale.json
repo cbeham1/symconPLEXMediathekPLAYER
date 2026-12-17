@@ -227,8 +227,6 @@
             "Taken over from #%d (%s). Please reopen the form.": "Übernommen aus #%d (%s). Bitte das Formular neu öffnen.",
             "No pairing key found – please „Pair with TV“.": "Kein Kopplungsschlüssel gefunden – bitte „Mit TV koppeln“.",
             "not advertised as player": "nicht als Player angekündigt",
-            "This device does not allow remote control: in the Plex app on the device enable „Advertise as player“ (settings, advanced), restart the app and reopen this form.": "Dieses Gerät erlaubt keine Fernsteuerung: in der Plex-App auf dem Gerät „Als Player ankündigen“ (Einstellungen, Erweitert) einschalten, App neu starten und dieses Formular neu öffnen.",
-            "Device missing or marked „not advertised as player“ (e.g. Fire TV, Android TV)? In the Plex app on the device enable „Advertise as player“ (settings, advanced), keep the app open and reopen this form.": "Gerät fehlt oder ist mit „nicht als Player angekündigt“ markiert (z. B. Fire TV, Android TV)? In der Plex-App auf dem Gerät „Als Player ankündigen“ (Einstellungen, Erweitert) einschalten, App offen lassen und dieses Formular neu öffnen.",
             "Player ID entered manually (optional, overrides the list)": "Player-ID von Hand (optional, hat Vorrang vor der Liste)",
             "server": "Server",
             "Selected player": "Gewählter Player",
@@ -264,7 +262,10 @@
             "Automation": "Automatik",
             "Alarm": "Alarm",
             "Categories: -1 grey Info, 0 green On/Off, 1 red Error, 2 yellow Warning, 3 blue Automation, 4 orange Alarm": "Kategorien: -1 grau Info, 0 grün Ein/Aus, 1 rot Fehler, 2 gelb Warnung, 3 blau Automatik, 4 orange Alarm",
-            "none – only servers (players appear here while their Plex app is signed in to this account)": "keine – nur Server (Player erscheinen hier, solange ihre Plex-App mit diesem Konto angemeldet ist)"
+            "none – only servers (players appear here while their Plex app is signed in to this account)": "keine – nur Server (Player erscheinen hier, solange ihre Plex-App mit diesem Konto angemeldet ist)",
+            "This device does not allow remote control: update the Plex app on the device (Fire TV: version 9.26 or newer), enable „Advertise as player“ in its settings (usually Settings › Advanced), restart the app and reopen this form.": "Dieses Gerät erlaubt keine Fernsteuerung: Plex-App auf dem Gerät aktualisieren (Fire TV: ab Version 9.26), in ihren Einstellungen (meist Einstellungen › Erweitert) „Advertise as player“ einschalten (deutsche Bezeichnung je nach App-Version), App neu starten und dieses Formular neu öffnen.",
+            "Device missing or marked „not advertised as player“ (e.g. Fire TV, Android TV)? Update the Plex app (Fire TV: version 9.26 or newer), enable „Advertise as player“ in its settings (usually Settings › Advanced), keep the app open and reopen this form.": "Gerät fehlt oder ist mit „nicht als Player angekündigt“ markiert (z. B. Fire TV, Android TV)? Plex-App aktualisieren (Fire TV: ab Version 9.26), in ihren Einstellungen (meist Einstellungen › Erweitert) „Advertise as player“ einschalten (deutsche Bezeichnung je nach App-Version), App offen lassen und dieses Formular neu öffnen.",
+            "not reachable right now – device off?": "gerade nicht erreichbar – Gerät aus?"
         }
     }
 }

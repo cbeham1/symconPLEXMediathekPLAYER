@@ -89,6 +89,7 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterAttributeString('AltSections', '');
         $this->RegisterAttributeString('AltServerInfo', '');
         $this->RegisterAttributeString('ServerInfo', '');
+        $this->RegisterAttributeString('KnownPlayers', '{}');     // id => label of players seen before (TV off: name instead of ID)
         $this->RegisterAttributeString('State', '{}');
         $this->RegisterAttributeString('Pins', '{}');
         $this->RegisterAttributeString('RegisteredHook', '');
@@ -244,12 +245,14 @@ class PlexMediathek extends IPSModuleStrict
         $players = [['caption' => $this->Translate('- please select -'), 'value' => '']];
         $current = $this->ReadPropertyString('PlayerID');
         $found = false;
-        foreach ($this->FindPlayers() as $id => $name) {
+        $list = $this->FindPlayers();
+        $this->RememberPlayers($list);
+        foreach ($list as $id => $name) {
             $players[] = ['caption' => $name, 'value' => $id];
             $found = $found || $id === $current;
         }
         if ($current !== '' && !$found) {
-            $players[] = ['caption' => $current . ' (' . $this->Translate('not found') . ')', 'value' => $current];
+            $players[] = ['caption' => $this->MissingPlayerCaption($current), 'value' => $current];
         }
         $libraries = [];
         foreach ($this->Sections(true) as $s) {
@@ -263,12 +266,14 @@ class PlexMediathek extends IPSModuleStrict
             $this->UseServer(1);
             $cur = $this->ReadPropertyString('AltPlayer');
             $ok = false;
-            foreach ($this->FindPlayers() as $id => $name) {
+            $list = $this->FindPlayers();
+            $this->RememberPlayers($list);
+            foreach ($list as $id => $name) {
                 $altPlayers[] = ['caption' => $name, 'value' => $id];
                 $ok = $ok || $id === $cur;
             }
             if ($cur !== '' && !$ok) {
-                $altPlayers[] = ['caption' => $cur . ' (' . $this->Translate('not found') . ')', 'value' => $cur];
+                $altPlayers[] = ['caption' => $this->MissingPlayerCaption($cur), 'value' => $cur];
             }
             if ($altJf) {
                 foreach ($this->JfJson('/Users') ?? [] as $u) {
@@ -524,7 +529,7 @@ class PlexMediathek extends IPSModuleStrict
         if (!$ready && !$this->JF()) {
             $marker = '(' . $this->Translate('not advertised as player') . ')';
             if (str_ends_with((string)($this->FindPlayers()[$this->P('PlayerID')] ?? ''), $marker)) {
-                $lines[] = $this->Translate('This device does not allow remote control: in the Plex app on the device enable „Advertise as player“ (settings, advanced), restart the app and reopen this form.');
+                $lines[] = $this->Translate('This device does not allow remote control: update the Plex app on the device (Fire TV: version 9.26 or newer), enable „Advertise as player“ in its settings (usually Settings › Advanced), restart the app and reopen this form.');
             }
         }
         $lines[] = $this->Translate('Page') . ': http://<symcon>:3777' . $this->HookPath();
@@ -1309,13 +1314,13 @@ class PlexMediathek extends IPSModuleStrict
             $this->UseServer($srv);
             $lines[] = '== ' . $this->Srv() . ' (' . $this->Translate('server') . ' ' . ($srv + 1) . ') ==';
             $id = $this->P('PlayerID');
-            $lines[] = $this->Translate('Selected player') . ': ' . ($id === '' ? '-' : $id)
+            $lines[] = $this->Translate('Selected player') . ': ' . ($id === '' ? '-' : $this->ShortId($id))
                 . (trim($this->ReadPropertyString($srv === 1 ? 'AltPlayerManual' : 'PlayerManual')) !== '' ? ' (' . $this->Translate('manual') . ')' : '');
             if ($this->JF()) {
                 $info = $this->JfJson('/System/Info/Public');
                 $lines[] = $this->Translate('Server') . ': ' . ($info === null ? $this->Translate('not reachable') : ($info['ServerName'] ?? '?') . ' ' . ($info['Version'] ?? ''));
                 foreach ($this->JfJson('/Sessions') ?? [] as $s) {
-                    $lines[] = sprintf('  %s – %s | %s | %s: %s%s', $s['DeviceName'] ?? '?', $s['Client'] ?? '?', $s['DeviceId'] ?? '?',
+                    $lines[] = sprintf('  %s – %s | %s | %s: %s%s', $s['DeviceName'] ?? '?', $s['Client'] ?? '?', $this->ShortId((string)($s['DeviceId'] ?? '?')),
                         $this->Translate('remote control'), empty($s['SupportsRemoteControl']) ? $this->Translate('no') : $this->Translate('yes'),
                         (string)($s['DeviceId'] ?? '') === $id ? '  ◀' : '');
                 }
@@ -1412,6 +1417,42 @@ class PlexMediathek extends IPSModuleStrict
         return $players + $clientsOnly;
     }
 
+    /** Remembers names of found players, so a switched-off TV is shown by name in the form. */
+    private function RememberPlayers(array $players): void
+    {
+        $known = json_decode($this->ReadAttributeString('KnownPlayers'), true) ?: [];
+        $marker = ' (' . $this->Translate('not advertised as player') . ')';
+        foreach ($players as $id => $label) {
+            $known[(string)$id] = str_ends_with($label, $marker) ? substr($label, 0, -strlen($marker)) : $label;
+        }
+        $this->WriteAttributeString('KnownPlayers', (string)json_encode(array_slice($known, -50, null, true)));
+    }
+
+    /** Select caption for a selected player that is not found right now. */
+    private function MissingPlayerCaption(string $id): string
+    {
+        $known = json_decode($this->ReadAttributeString('KnownPlayers'), true) ?: [];
+        $name = (string)($known[$id] ?? '');
+        if ($name === '') {
+            foreach (['ServerInfo' => 'PlayerID', 'AltServerInfo' => 'AltPlayer'] as $attr => $prop) {
+                $info = json_decode($this->ReadAttributeString($attr), true) ?: [];
+                // older versions stored the name without playerId: it belongs to the player selected then
+                if (($info['player'] ?? '') !== '' && ($info['playerId'] ?? $this->ReadPropertyString($prop)) === $id) {
+                    $name = (string)$info['player'];
+                }
+            }
+        }
+        return $name !== ''
+            ? $name . ' (' . $this->Translate('not reachable right now – device off?') . ')'
+            : $this->ShortId($id) . ' (' . $this->Translate('not found') . ')';
+    }
+
+    /** Long IDs (e.g. Jellyfin device IDs) shortened for display: start…end. */
+    private function ShortId(string $id): string
+    {
+        return mb_strlen($id) > 32 ? mb_substr($id, 0, 14) . '…' . mb_substr($id, -10) : $id;
+    }
+
     private function PlayerName(): string
     {
         $t = trim($this->P('PlayerTitle'));
@@ -1419,7 +1460,7 @@ class PlexMediathek extends IPSModuleStrict
             return $t;
         }
         $info = json_decode($this->ReadAttributeString($this->A('ServerInfo')), true) ?: [];
-        if (($info['player'] ?? '') !== '') {
+        if (($info['player'] ?? '') !== '' && ($info['playerId'] ?? $this->P('PlayerID')) === $this->P('PlayerID')) {
             return $info['player'];
         }
         $name = '';
@@ -1435,6 +1476,7 @@ class PlexMediathek extends IPSModuleStrict
         $name = preg_replace('/\.[A-Z0-9]{6,}$/', '', $name);   // e.g. „LG OLED55B68LA.DEUQLJP“
         if ($name !== '' && ($info['id'] ?? '') !== '') {
             $info['player'] = $name;
+            $info['playerId'] = $this->P('PlayerID');
             $this->WriteAttributeString($this->A('ServerInfo'), (string)json_encode($info));
         }
         return $name !== '' ? $name : 'TV';
