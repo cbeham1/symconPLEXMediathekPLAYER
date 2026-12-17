@@ -169,6 +169,9 @@ body.bl .seiten{height:64px;padding:8px 14px;gap:14px;justify-content:center}
  font-size:clamp(16px,1.3vw,21px);font-weight:700;background:#1d2731;border:1px solid #26323e;color:#cfdbe6;cursor:pointer;user-select:none}
 .seiten .abcz b:hover{background:#2b3d4e}.seiten .abcz b.an{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 body.hell .seiten .abcz b{background:#fff;border-color:#d5dde4;color:#1c252d}
+/* 2.0.3: page arrows get their own margin (never cover titles or play buttons); list in 2 columns when wide */
+body.bl .raster{padding-left:64px!important;padding-right:64px!important}body.bl .pfx{width:48px}
+.raster.v-li{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,620px),1fr));column-gap:18px;align-content:start}
 </style></head><body>
 <div class="top">
 <div class="titel"><svg viewBox="0 0 66 32" aria-label="plex"><text x="0" y="25" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="700" fill="#fff" letter-spacing="-.5">ple</text>
@@ -281,7 +284,7 @@ function blatt(){return NAV>0&&VW!='r'}
 function hoehe(){var top=document.querySelector('.top').offsetHeight;return Math.max(120,window.innerHeight-top-64)}
 function messen(){var r=document.getElementById('ras'),cs=getComputedStyle(r),h=hoehe();
  document.getElementById('wrap').style.height=h+'px';r.style.height=h+'px';
- if(VW=='li'){var z=r.querySelector('.li-z');var zh=z?z.offsetHeight:96;PER=Math.max(1,Math.floor((h-12)/zh));return}
+ if(VW=='li'){var z=r.querySelector('.li-z');var zh=z?z.offsetHeight:96,lc=cs.gridTemplateColumns.split(' ').filter(Boolean).length||1;PER=lc*Math.max(1,Math.floor((h-12)/zh));return}
  r.style.gridTemplateColumns='';r.style.justifyContent='';cs=getComputedStyle(r);
  var k=r.querySelector('.k'),gap=parseFloat(cs.rowGap)||12,pad=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);
  var kh=k?k.offsetHeight:200,rf=(h-pad+gap)/(kh+gap),rows=Math.max(1,Math.floor(rf));
@@ -296,7 +299,7 @@ function malen(dx){var r=document.getElementById('ras'),b=document.body,l=LISTE;
  if(!l.length){r.innerHTML='<div class="leer">'+e(T('No titles'))+'</div>';document.getElementById('seiten').innerHTML='';return}
  if(VW=='r'){r.style.gridTemplateColumns='';r.style.justifyContent='';r.innerHTML=regal(l);document.getElementById('wrap').style.height='';r.style.height='';return}
  if(!blatt()){r.style.gridTemplateColumns='';r.style.justifyContent='';r.innerHTML=stueck(l);document.getElementById('wrap').style.height='';r.style.height='';return}
- r.innerHTML=stueck(l.slice(0,VW=='li'?1:Math.min(l.length,40)));messen();
+ r.innerHTML=stueck(l.slice(0,VW=='li'?4:Math.min(l.length,40)));messen();
  var n=Math.max(1,Math.ceil(l.length/PER));if(PG>=n)PG=n-1;if(PG<0)PG=0;
  r.innerHTML=stueck(l.slice(PG*PER,PG*PER+PER));
  if(dx){r.style.setProperty('--dx',dx+'px');r.classList.add('an')}
