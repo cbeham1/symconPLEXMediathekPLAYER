@@ -444,6 +444,11 @@
                     "maximum": 99
                 },
                 {
+                    "type": "Label",
+                    "name": "CategoryHint",
+                    "caption": "Categories: -1 grey Info, 0 green On/Off, 1 red Error, 2 yellow Warning, 3 blue Automation, 4 orange Alarm"
+                },
+                {
                     "type": "NumberSpinner",
                     "name": "MessageHours",
                     "caption": "Display duration (0 = until confirmed)",

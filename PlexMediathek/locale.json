@@ -248,7 +248,23 @@
             "none – player not reachable": "keiner – Player nicht erreichbar",
             "No token in this output. Check IDs and names before posting it.": "Diese Ausgabe enthält keinen Token. Vor dem Posten Kennungen und Namen prüfen.",
             "Time limit for loading a library": "Zeitlimit zum Laden einer Bibliothek",
-            "Player diagnosis (for support)": "Player-Diagnose (für Support)"
+            "Player diagnosis (for support)": "Player-Diagnose (für Support)",
+            "Categories": "Kategorien",
+            "grey": "grau",
+            "red": "rot",
+            "orange": "orange",
+            "yellow": "gelb",
+            "green": "grün",
+            "blue": "blau",
+            "violet": "violett",
+            "Info": "Info",
+            "On/Off": "Ein/Aus",
+            "Error": "Fehler",
+            "Warning": "Warnung",
+            "Automation": "Automatik",
+            "Alarm": "Alarm",
+            "Categories: -1 grey Info, 0 green On/Off, 1 red Error, 2 yellow Warning, 3 blue Automation, 4 orange Alarm": "Kategorien: -1 grau Info, 0 grün Ein/Aus, 1 rot Fehler, 2 gelb Warnung, 3 blau Automatik, 4 orange Alarm",
+            "none – only servers (players appear here while their Plex app is signed in to this account)": "keine – nur Server (Player erscheinen hier, solange ihre Plex-App mit diesem Konto angemeldet ist)"
         }
     }
 }

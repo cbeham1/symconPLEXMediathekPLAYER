@@ -187,7 +187,7 @@ class PlexMediathek extends IPSModuleStrict
                 echo $this->TakeoverWebOS();
                 return;
             case 'MessageEnabledChanged':
-                foreach (['MessageList', 'StatusCategory', 'ErrorCategory', 'MessageHours'] as $field) {
+                foreach (['MessageList', 'StatusCategory', 'ErrorCategory', 'MessageHours', 'CategoryHint'] as $field) {
                     $this->UpdateFormField($field, 'visible', (bool)$Value && IPS_ModuleExists(self::MESSAGE_LIST));
                 }
                 return;
@@ -328,8 +328,11 @@ class PlexMediathek extends IPSModuleStrict
                     $e['enabled'] = $mzInstalled;
                 } elseif ($name === 'MessageMissing') {
                     $e['visible'] = !$mzInstalled;
-                } elseif (in_array($name, ['MessageList', 'StatusCategory', 'ErrorCategory', 'MessageHours'], true)) {
+                } elseif (in_array($name, ['MessageList', 'StatusCategory', 'ErrorCategory', 'MessageHours', 'CategoryHint'], true)) {
                     $e['visible'] = $mzOn;
+                    if ($name === 'CategoryHint') {
+                        $e['caption'] = $this->CategoryHint();
+                    }
                 } elseif ($name === 'PageLink') {
                     $e['caption'] = $this->Translate('Page') . ': http://<symcon>:3777' . $this->HookPath();
                 }
@@ -1157,6 +1160,62 @@ class PlexMediathek extends IPSModuleStrict
         return $info;
     }
 
+    /** Hint for the category fields: numbers, colours and names of the selected message list (default categories without list). */
+    private function CategoryHint(): string
+    {
+        $cats = [[-1, 'Info', 0x9AA0A8], [0, 'On/Off', 0x74DBC5], [1, 'Error', 0xF35A2C], [2, 'Warning', 0xFFE033], [3, 'Automation', 0x11A0F3], [4, 'Alarm', 0xFF6D00]];
+        $default = true;
+        $list = $this->ReadPropertyInteger('MessageList');
+        if ($list > 0 && IPS_InstanceExists($list)) {
+            $own = json_decode((string)@IPS_GetProperty($list, 'Categories'), true);
+            if (is_array($own) && $own !== []) {
+                $cats = [];
+                foreach ($own as $c) {
+                    if (is_array($c) && isset($c['Category'])) {
+                        $cats[] = [(int)$c['Category'], (string)($c['Name'] ?? ''), (int)($c['Color'] ?? -1)];
+                    }
+                }
+                usort($cats, fn ($a, $b) => $a[0] <=> $b[0]);
+                $default = false;
+            }
+        }
+        $parts = [];
+        foreach ($cats as [$nr, $catName, $color]) {
+            $parts[] = trim($nr . ' ' . $this->Translate($this->ColorName($color)) . ' ' . ($default ? $this->Translate($catName) : $catName));
+        }
+        return $this->Translate('Categories') . ': ' . implode(', ', $parts);
+    }
+
+    /** Rough colour name of an RGB value (grey, red, orange, yellow, green, blue, violet). */
+    private function ColorName(int $rgb): string
+    {
+        if ($rgb < 0) {
+            return '';
+        }
+        $r = ($rgb >> 16 & 255) / 255;
+        $g = ($rgb >> 8 & 255) / 255;
+        $b = ($rgb & 255) / 255;
+        $max = max($r, $g, $b);
+        $d = $max - min($r, $g, $b);
+        if ($max === 0.0 || $d / $max < 0.25) {
+            return 'grey';
+        }
+        $h = match (true) {
+            $max === $r => 60 * fmod(($g - $b) / $d, 6),
+            $max === $g => 60 * (($b - $r) / $d + 2),
+            default     => 60 * (($r - $g) / $d + 4),
+        };
+        $h = $h < 0 ? $h + 360 : $h;
+        return match (true) {
+            $h < 15 || $h >= 345 => 'red',
+            $h < 42              => 'orange',
+            $h < 70              => 'yellow',
+            $h < 175             => 'green',
+            $h < 260             => 'blue',
+            default              => 'violet',
+        };
+    }
+
     /** Devices of the Plex account (plex.tv resources with presence), cached 10 s. @return array<int,array> */
     private function PlexResources(): array
     {
@@ -1276,10 +1335,12 @@ class PlexMediathek extends IPSModuleStrict
             }
             $lines[] = $this->Translate('Devices of the Plex account (plex.tv)') . ':';
             $res = $this->PlexResources();
+            $n = 0;
             foreach ($res as $r) {
                 if (str_contains((string)($r['provides'] ?? ''), 'server')) {
                     continue;
                 }
+                $n++;
                 $local = false;
                 foreach ($r['connections'] ?? [] as $con) {
                     $local = $local || !empty($con['local']);
@@ -1292,6 +1353,8 @@ class PlexMediathek extends IPSModuleStrict
             }
             if ($res === []) {
                 $lines[] = '  ' . $this->Translate('none (plex.tv not reachable or token wrong)');
+            } elseif ($n === 0) {
+                $lines[] = '  ' . $this->Translate('none – only servers (players appear here while their Plex app is signed in to this account)');
             }
             if ($id !== '') {
                 $direct = $this->PlayerDirectURL();
