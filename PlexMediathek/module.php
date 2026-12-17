@@ -3738,7 +3738,7 @@ class PlexMediathek extends IPSModuleStrict
     private function IdleData(int $style): array
     {
         $buf = json_decode($this->GetBuffer('Idle'), true);
-        if (is_array($buf) && ($buf['style'] ?? -1) === $style && ($buf['t'] ?? 0) > time() - 1800 && ($buf['v'] ?? 0) === 2) {
+        if (is_array($buf) && ($buf['style'] ?? -1) === $style && ($buf['t'] ?? 0) > time() - 1800 && ($buf['v'] ?? 0) === 3) {
             return $buf;
         }
         $this->UseServer(0);
@@ -3753,13 +3753,14 @@ class PlexMediathek extends IPSModuleStrict
             }
         }
         $week = time() - 7 * 86400;
-        $d = ['v' => 2, 't' => time(), 'style' => $style, 'new' => count(array_filter($all, static fn($x) => ($x['a'] ?? 0) > $week)), 'posters' => [], 'tip' => null];
+        $d = ['v' => 3, 't' => time(), 'style' => $style, 'new' => count(array_filter($all, static fn($x) => ($x['a'] ?? 0) > $week)), 'posters' => [], 'tip' => null];
         if ($style === 0) {
             usort($all, static fn($a, $b) => ($b['a'] ?? 0) <=> ($a['a'] ?? 0));
             foreach ($all as $x) {
                 $img = $this->IdleImage((string)($x['th'] ?? ''), false);
                 if ($img !== '') {
                     $d['posters'][] = $img;
+                    $d['ptitles'][] = (string)($x['t'] ?? '') . (($x['y'] ?? 0) ? ' (' . $x['y'] . ')' : '');
                 }
                 if (count($d['posters']) >= 5) {
                     break;
@@ -3888,17 +3889,24 @@ class PlexMediathek extends IPSModuleStrict
         if ($z === 'lock') {
             $right = '<div style="flex:none;width:40%;display:flex;align-items:center;justify-content:center;font-size:64px;opacity:.85">🔒</div>';
         } elseif (($d['posters'] ?? []) !== []) {
-            $rot = ['rotate(-10deg) translateY(10px)', 'rotate(-5deg) translateY(2px)', 'scale(1.12)', 'rotate(5deg) translateY(2px)', 'rotate(10deg) translateY(10px)'];
-            $z0 = [0, 1, 4, 3, 2];
-            $fan = '';
-            $n = count($d['posters']);
-            foreach ($d['posters'] as $i => $img) {
-                $k = $n < 5 ? $i + intdiv(5 - $n, 2) : $i;
-                $fan .= '<img src="' . $img . '" style="height:100%;width:auto;max-width:24%;margin:0 -3%;aspect-ratio:2/3;object-fit:cover;border-radius:clamp(6px,.8vw,12px);box-shadow:0 14px 34px #000c;transform:' . $rot[$k] . ';position:relative;z-index:' . $z0[$k] . '">';
+            // cover flow: newest poster large in the middle, the others turned in 3D to the sides, with reflection
+            $pos = [2, 1, 3, 0, 4];                       // newest in the middle, then alternating
+            $tf = ['translateZ(-170px) rotateY(40deg) scale(.8)', 'translateZ(-80px) rotateY(30deg) scale(.9)', 'translateZ(40px)',
+                'translateZ(-80px) rotateY(-30deg) scale(.9)', 'translateZ(-170px) rotateY(-40deg) scale(.8)'];
+            $zi = [1, 2, 5, 2, 1];
+            $slots = array_fill(0, 5, '');
+            foreach (array_slice($d['posters'], 0, 5) as $i => $img) {
+                $k = $pos[$i];
+                $slots[$k] = '<img src="' . $img . '" style="flex:none;width:min(64cqh,34cqw);aspect-ratio:2/3;object-fit:cover;border-radius:clamp(6px,.9vw,14px);'
+                    . 'margin:0 calc(min(64cqh,34cqw) * -0.2);box-shadow:0 18px 40px #000d;transform:' . $tf[$k] . ';position:relative;z-index:' . $zi[$k] . ';'
+                    . '-webkit-box-reflect:below 3px linear-gradient(transparent 72%,rgba(255,255,255,.16))">';
             }
-            $right = '<div style="flex:none;width:52%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,3vh,40px)">'
+            $title = (string)($d['ptitles'][0] ?? '');
+            $right = '<div style="flex:none;width:54%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2vh,24px)">'
                 . '<div style="position:relative;z-index:10;color:#e5a00d;font-weight:700;letter-spacing:.14em;font-size:clamp(11px,1.1vw,16px);text-shadow:0 2px 8px #000">' . $esc(mb_strtoupper($this->Translate('New in the library'))) . '</div>'
-                . '<div style="height:58%;width:100%;display:flex;justify-content:center;align-items:center">' . $fan . '</div></div>';
+                . '<div style="container-type:size;height:66%;width:100%;display:flex;justify-content:center;align-items:center;perspective:1100px">' . implode('', $slots) . '</div>'
+                . ($title !== '' ? '<div style="position:relative;z-index:10;margin-top:clamp(14px,4vh,48px);font-size:clamp(13px,1.4vw,22px);font-weight:600;color:#eef3f8;text-shadow:0 2px 10px #000;text-align:center;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' . $esc($title) . '</div>' : '')
+                . '</div>';
         }
         $glow = ($z === 'idle' && ($d['posters'] ?? []) !== []) ? '<div style="position:absolute;inset:-10%;background:url(\'' . $d['posters'][0] . '\') center/cover;filter:blur(48px) saturate(1.3);opacity:.32"></div>' : '';
         return $css . '<div class="pmt" style="background:radial-gradient(circle at 82% 18%,#e5a00d40,transparent 45%),radial-gradient(circle at 8% 95%,#00a4dc2e,transparent 50%),linear-gradient(135deg,#161e28,#0c1117)">' . $glow

@@ -143,8 +143,13 @@ function draw(){var rc=document.getElementById('rc');rc.className=S=='B'?'schmal
  document.getElementById('wahl').innerHTML=STY.map(function(x,i){return '<b data-s="'+x+'" class="'+(x==S?'an':'')+'">'+e(NAMES[i])+'</b>'}).join('');
  pad();zeige();fit()}
 // fit the remote into the tile (zoom up on large tiles, down on small ones)
-var Z=1;function fit(){var el=document.getElementById('rc').firstChild;if(!el)return;el.style.zoom=1;var r=el.getBoundingClientRect();
- Z=Math.max(.55,Math.min(2.6,(window.innerWidth-14)/r.width,(window.innerHeight-14)/r.height));el.style.zoom=Z}
+var Z=1;function fit(){var rc=document.getElementById('rc'),el=rc.firstChild;if(!el)return;el.style.zoom=1;
+ var W=window.innerWidth-14,H=window.innerHeight-14,asp=W/H;
+ if(S=='B'){rc.style.width='';rc.style.maxWidth='300px'}
+ else{rc.style.maxWidth='none';var w=S=='C'?420:560;
+  // adapt the layout width to the shape of the tile (wide tile = wider remote), then zoom to fill width and height
+  for(var n=0;n<3;n++){rc.style.width=w+'px';var h=el.getBoundingClientRect().height;var nw=Math.max(340,Math.min(S=='C'?620:1100,h*asp));if(Math.abs(nw-w)<8)break;w=nw}}
+ var r=el.getBoundingClientRect();Z=Math.max(.5,Math.min(3,W/r.width,H/r.height));el.style.zoom=Z}
 window.addEventListener('resize',function(){clearTimeout(fit.t);fit.t=setTimeout(fit,150)});
 document.getElementById('zr').onclick=function(ev){ev.stopPropagation();document.getElementById('wahl').classList.toggle('an')};
 document.getElementById('wahl').onclick=function(ev){var b=ev.target.closest('[data-s]');if(!b)return;S=b.getAttribute('data-s');LS.set('plexmt_rs',S);this.classList.remove('an');draw()};
