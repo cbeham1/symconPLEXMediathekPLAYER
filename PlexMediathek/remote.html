@@ -69,8 +69,11 @@ svg.f{fill:currentColor;stroke:none}
 .D .np .po{width:52px;height:78px;border-radius:8px;background:#1d2731 center/cover;box-shadow:0 6px 16px #000a;flex:none}
 .D .np .t{flex:1;min-width:0}.D .np small{color:var(--acc2);font-weight:700;letter-spacing:.1em;font-size:11px;text-transform:uppercase}
 .D .np h3{margin:2px 0;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.D .np .pr{height:5px;border-radius:3px;background:#ffffff26;margin-top:8px;overflow:hidden}.D .np .pr i{display:block;height:100%;width:0;background:var(--acc);border-radius:3px}
-.D .np .pw{width:46px;height:46px;border-radius:50%;background:#d63a3a;border:2px solid #ffffffcc;display:flex;align-items:center;justify-content:center;color:#fff;flex:none;box-shadow:0 3px 10px #000b;cursor:pointer}
-.D .np .pw:active{transform:scale(.92)}
+.D .np{padding-right:14px}
+.D .np .pw{width:40px;height:40px;box-sizing:border-box;border-radius:11px;margin-right:48px;background:linear-gradient(180deg,#2a161bee,#0c1117ee);border:1.5px solid #ff5a4fb3;display:flex;align-items:center;justify-content:center;color:#ff6b5e;flex:none;box-shadow:0 0 12px #ff3b3055,inset 0 0 10px #ff3b3022,0 4px 12px #000a;backdrop-filter:blur(6px);cursor:pointer;transition:transform .1s}
+.D .np .pw svg{width:20px;height:20px;filter:drop-shadow(0 0 4px #ff3b30cc)}
+.zr.sq{box-sizing:border-box;border-radius:11px;background:linear-gradient(180deg,#1d2731ee,#0c1117ee);border:1.5px solid #ffffff33;box-shadow:0 4px 12px #000a;backdrop-filter:blur(6px)}
+.D .np .pw:active,.zr.sq:active{transform:scale(.92)}
 .D .body{flex:1;min-height:0;padding:20px;display:grid;grid-template-columns:auto 1fr auto;gap:20px;align-items:stretch}
 .D .mitte{container-type:size;display:flex;align-items:center;justify-content:center;min-height:0}
 .D .ring{position:relative;width:min(100cqw,100cqh);height:min(100cqw,100cqh);border-radius:50%;background:radial-gradient(circle,#10161c 37%,transparent 37.5%),conic-gradient(from -45deg,#1f2a35 0 25%,#1b2530 0 50%,#1f2a35 0 75%,#1b2530 0);border:1px solid #2c3a47;box-shadow:0 0 0 6px #ffffff06}
@@ -144,7 +147,12 @@ var S=LS.get('plexmt_rs');if(STY.indexOf(S)<0)S=STY[RC.style]||'A';
 var ST=null;
 function draw(){var rc=document.getElementById('rc');rc.className=S=='B'?'schmal':'';rc.firstChild&&(rc.firstChild.style.zoom='');rc.innerHTML=V[S]();
  document.getElementById('wahl').innerHTML=STY.map(function(x,i){return '<b data-s="'+x+'" class="'+(x==S?'an':'')+'">'+e(NAMES[i])+'</b>'}).join('');
- pad();zeige();fit()}
+ pad();zeige();fit();placeZr()}
+// style D: gear as a square key of the same size right next to the power key, vertically centred in the banner
+function placeZr(){var z=document.getElementById('zr'),p=S=='D'&&document.querySelector('.D .np .pw');
+ if(!p){z.classList.remove('sq');z.style.top=z.style.left=z.style.right=z.style.width=z.style.height='';return}
+ var r=p.getBoundingClientRect(),o=z.offsetParent?z.offsetParent.getBoundingClientRect():{top:0,left:0};z.classList.add('sq');
+ z.style.width=z.style.height=r.width+'px';z.style.top=(r.top-o.top)+'px';z.style.left=(r.right-o.left+r.width*.2)+'px';z.style.right='auto'}
 // fit the remote into the tile: stick remote keeps its shape (zoom), the other designs fill the whole tile
 var Z=1;function fit(){var rc=document.getElementById('rc'),el=rc.firstChild;if(!el)return;
  var W=window.innerWidth-12,H=window.innerHeight-12;
@@ -154,7 +162,7 @@ var Z=1;function fit(){var rc=document.getElementById('rc'),el=rc.firstChild;if(
  // base size of the layout in px; zoom so that keys and texts grow with the tile, layout stretches to the full width and height
  Z=Math.max(.6,Math.min(2.4,W/(S=='C'?400:430),H/(S=='C'?560:620)));
  el.style.zoom=Z;el.style.width=(W/Z)+'px';el.style.height=(H/Z)+'px'}
-window.addEventListener('resize',function(){clearTimeout(fit.t);fit.t=setTimeout(fit,150)});
+window.addEventListener('resize',function(){clearTimeout(fit.t);fit.t=setTimeout(function(){fit();placeZr()},150)});
 document.getElementById('zr').onclick=function(ev){ev.stopPropagation();document.getElementById('wahl').classList.toggle('an')};
 document.getElementById('wahl').onclick=function(ev){var b=ev.target.closest('[data-s]');if(!b)return;S=b.getAttribute('data-s');LS.set('plexmt_rs',S);this.classList.remove('an');draw()};
 document.addEventListener('click',function(ev){if(!ev.target.closest('#wahl,#zr'))document.getElementById('wahl').classList.remove('an')});
