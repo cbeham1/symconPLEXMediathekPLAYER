@@ -269,6 +269,7 @@
             "Header": "Kopfbereich",
             "Compact": "Kompakt",
             "Banner of the title playing (compact when nothing plays)": "Banner des laufenden Titels (kompakt, wenn nichts läuft)",
+            "Tile visualization: leave room for the tile caption": "Kachel-Visualisierung: Platz für die Kachelüberschrift lassen",
             "Default view": "Standard-Darstellung",
             "Covers": "Cover",
             "Small covers": "Cover klein",

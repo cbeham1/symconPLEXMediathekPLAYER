@@ -102,6 +102,7 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterPropertyString('HookPath', '/hook/plexmediathek');
         $this->RegisterPropertyString('DefaultSort', 't');
         $this->RegisterPropertyInteger('HeaderStyle', 0);           // 0 compact, 1 banner of the title playing
+        $this->RegisterPropertyBoolean('TileCaptionSpace', true);   // tile visualisation: leave room for the tile caption
         $this->RegisterPropertyString('ViewDefault', 'c');          // c covers, s small covers, l large covers, li list, r shelves
         $this->RegisterPropertyBoolean('ViewSmall', true);
         $this->RegisterPropertyBoolean('ViewLarge', true);
@@ -262,10 +263,11 @@ class PlexMediathek extends IPSModuleStrict
 
     public function GetVisualizationTile(): string
     {
-        // The tile visualization shows the tile caption in the top left corner – leave room for it
+        // The tile visualization may show the tile caption in the top left corner – optionally leave room for it
+        $pad = $this->ReadPropertyBoolean('TileCaptionSpace') ? 'padding-top:clamp(34px,2.6em,46px)' : 'padding-top:0';
         return '<!DOCTYPE html><html><head><style>html,body{margin:0;height:100%;background:transparent}'
-            . 'body{box-sizing:border-box;padding-top:clamp(34px,2.6em,46px)}</style></head><body>'
-            . $this->Frame() . '</body></html>';
+            . 'body{box-sizing:border-box;' . $pad . '}</style></head><body>'
+            . $this->Frame(false) . '</body></html>';
     }
 
     public function RequestAction(string $Ident, mixed $Value): void
@@ -4649,9 +4651,11 @@ class PlexMediathek extends IPSModuleStrict
         return true;
     }
 
-    private function Frame(): string
+    private function Frame(bool $minHeight = true): string
     {
-        return '<iframe src="' . htmlspecialchars($this->HookPath()) . '" style="width:100%;height:100%;min-height:640px;border:0;display:block;background:#10161c"></iframe>';
+        // HTMLBox needs a minimum height; the tile always has its own size (min-height would add an outer scrollbar)
+        return '<iframe src="' . htmlspecialchars($this->HookPath()) . '" style="width:100%;height:100%;'
+            . ($minHeight ? 'min-height:640px;' : '') . 'border:0;display:block;background:#10161c"></iframe>';
     }
 
     private function Page(): string

@@ -423,6 +423,11 @@
                     ]
                 },
                 {
+                    "type": "CheckBox",
+                    "name": "TileCaptionSpace",
+                    "caption": "Tile visualization: leave room for the tile caption"
+                },
+                {
                     "type": "Select",
                     "name": "ViewDefault",
                     "caption": "Default view",
