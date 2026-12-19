@@ -3507,26 +3507,45 @@ class PlexMediathek extends IPSModuleStrict
             . ($direct ? $badge('✓ ' . $esc($mode), '#173a2c', '#9fe1cb') : $badge('⚙ ' . $esc($mode), '#3d2a06', '#fac775'))
             . $badge($stateText, '#ffffff1f', '#e6eef5');
         $img = $i['poster'] !== ''
-            ? '<img src="' . $i['poster'] . '" style="height:100%;max-height:100%;width:auto;max-width:36%;aspect-ratio:2/3;object-fit:cover;border-radius:' . $f(.9, 1.6, 8, 16) . ';flex:none;box-shadow:0 14px 40px rgba(0,0,0,.6)">'
+            ? '<img class="pmn-po" src="' . $i['poster'] . '" style="height:100%;max-height:100%;width:auto;max-width:36%;aspect-ratio:2/3;object-fit:cover;border-radius:' . $f(.9, 1.6, 8, 16) . ';flex:none;box-shadow:0 14px 40px rgba(0,0,0,.6)">'
             : '';
         $bg = $i['art'] !== '' ? 'background-image:linear-gradient(90deg,rgba(12,17,23,.96) 0%,rgba(12,17,23,.86) 40%,rgba(12,17,23,.55) 100%),linear-gradient(0deg,rgba(12,17,23,.9) 0%,rgba(12,17,23,0) 45%),url(\'' . $i['art'] . '\');background-size:cover;background-position:center;'
             : 'background:linear-gradient(135deg,#1b2430,#0c1117);';
         $info = ($i['user'] !== '' ? '<span>👤 ' . $esc($this->UserName($i['user'])) . '</span>' : '') . ($i['audio'] !== '' ? '<span>🔊 ' . $esc($i['audio']) . '</span>' : '')
             . ($i['video'] !== '' ? '<span>🖥 ' . $esc($i['video']) . '</span>' : '');
         $gap = $f(1.2, 2.2, 8, 22);
-        return '<div style="position:relative;height:100%;min-height:190px;box-sizing:border-box;border-radius:14px;overflow:hidden;font-family:Segoe UI,Arial,sans-serif;color:#eef3f8;' . $bg . '">'
-            . '<div style="position:absolute;inset:0;display:flex;gap:' . $f(2, 3.6, 14, 44) . ';align-items:stretch;padding:' . $f(1.8, 3.2, 12, 40) . ';box-sizing:border-box">' . $img
-            . '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:' . $gap . '">'
-            . '<div style="display:flex;gap:8px;flex-wrap:wrap">' . $badges . '</div>'
-            . '<div style="font-size:' . $f(4.2, 7.5, 22, 72) . ';font-weight:700;line-height:1.08;letter-spacing:-.015em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">' . $esc($i['title']) . '</div>'
-            . ($i['sub'] !== '' ? '<div style="font-size:' . $f(1.9, 3.4, 15, 32) . ';color:#e1e8ee;font-weight:600">' . $esc($i['sub']) . '</div>' : '')
-            . '<div style="font-size:' . $f(1.45, 2.6, 13, 24) . ';color:#c2ced9">' . $esc(implode('  ·  ', $line2)) . '</div>'
-            . ($info !== '' ? '<div style="display:flex;gap:' . $f(1.6, 2.8, 12, 30) . ';flex-wrap:wrap;font-size:' . $f(1.3, 2.3, 12, 21) . ';color:#d3dde6">' . $info . '</div>' : '')
-            . ($summary !== '' ? '<div style="font-size:' . $f(1.3, 2.4, 13, 21) . ';line-height:1.5;color:#c3ced8;flex:0 1 auto;min-height:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical">' . $esc($summary) . '</div>' : '')
-            . '<div style="margin-top:auto"><div style="height:' . $f(.9, 1.6, 8, 16) . ';border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden"><div style="width:' . $pct . '%;height:100%;border-radius:99px;background:linear-gradient(90deg,#e5a00d,#f7c75a)"></div></div>'
-            . '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:' . $f(.6, 1.1, 5, 12) . ';font-size:' . $f(1.4, 2.5, 13, 24) . ';color:#c2ced9"><span>' . $this->Clock($pos) . ' / ' . $this->Clock($dur) . '</span>'
+        // 2.7.1: tall tiles (tablet, aspect up to 3:2) – small poster top left, title/details next to it, summary and progress across the full width, larger fonts
+        $tall = '<style>@media (max-aspect-ratio:3/2) and (min-height:360px){'
+            . '.pmn-f{display:grid!important;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:clamp(14px,3.4vw,36px)!important;row-gap:clamp(12px,2.6vh,26px)!important;padding:clamp(14px,3vw,32px)!important}'
+            . '.pmn-t{display:contents!important}'
+            . '.pmn-po{grid-row:1;grid-column:1;height:clamp(150px,40vh,420px)!important;width:auto!important;max-width:none!important}'
+            . '.pmn-h{grid-row:1;grid-column:2;align-self:center;gap:clamp(8px,1.8vh,18px)!important}'
+            . '.pmn-r{grid-row:2;grid-column:1/-1}'
+            . '.pmn-ti{font-size:clamp(26px,6.4vw,64px)!important;-webkit-line-clamp:3!important}'
+            . '.pmn-c>span{font-size:clamp(13px,2.1vw,22px)!important}'
+            . '.pmn-su{font-size:clamp(17px,3.2vw,30px)!important}'
+            . '.pmn-m{font-size:clamp(15px,2.7vw,26px)!important}'
+            . '.pmn-i{font-size:clamp(14px,2.4vw,23px)!important}'
+            . '.pmn-s{font-size:clamp(15px,2.6vw,24px)!important;-webkit-line-clamp:6!important}'
+            . '.pmn-z{font-size:clamp(15px,2.8vw,26px)!important}'
+            . '.pmn-p>div:first-child{height:clamp(8px,1.5vw,14px)!important}'
+            . '}</style>';
+        return $tall . '<div class="pmn" style="position:relative;height:100%;min-height:190px;box-sizing:border-box;border-radius:14px;overflow:hidden;font-family:Segoe UI,Arial,sans-serif;color:#eef3f8;' . $bg . '">'
+            . '<div class="pmn-f" style="position:absolute;inset:0;display:flex;gap:' . $f(2, 3.6, 14, 44) . ';align-items:stretch;padding:' . $f(1.8, 3.2, 12, 40) . ';box-sizing:border-box">' . $img
+            . '<div class="pmn-t" style="flex:1;min-width:0;display:flex;flex-direction:column;gap:' . $gap . '">'
+            . '<div class="pmn-h" style="display:flex;flex-direction:column;gap:' . $gap . '">'
+            . '<div class="pmn-c" style="display:flex;gap:8px;flex-wrap:wrap">' . $badges . '</div>'
+            . '<div class="pmn-ti" style="font-size:' . $f(4.2, 7.5, 22, 72) . ';font-weight:700;line-height:1.08;letter-spacing:-.015em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">' . $esc($i['title']) . '</div>'
+            . ($i['sub'] !== '' ? '<div class="pmn-su" style="font-size:' . $f(1.9, 3.4, 15, 32) . ';color:#e1e8ee;font-weight:600">' . $esc($i['sub']) . '</div>' : '')
+            . '<div class="pmn-m" style="font-size:' . $f(1.45, 2.6, 13, 24) . ';color:#c2ced9">' . $esc(implode('  ·  ', $line2)) . '</div>'
+            . ($info !== '' ? '<div class="pmn-i" style="display:flex;gap:' . $f(1.6, 2.8, 12, 30) . ';flex-wrap:wrap;font-size:' . $f(1.3, 2.3, 12, 21) . ';color:#d3dde6">' . $info . '</div>' : '')
+            . '</div>'
+            . '<div class="pmn-r" style="flex:1;min-height:0;display:flex;flex-direction:column;gap:' . $gap . '">'
+            . ($summary !== '' ? '<div class="pmn-s" style="font-size:' . $f(1.3, 2.4, 13, 21) . ';line-height:1.5;color:#c3ced8;flex:0 1 auto;min-height:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical">' . $esc($summary) . '</div>' : '')
+            . '<div class="pmn-p" style="margin-top:auto"><div style="height:' . $f(.9, 1.6, 8, 16) . ';border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden"><div style="width:' . $pct . '%;height:100%;border-radius:99px;background:linear-gradient(90deg,#e5a00d,#f7c75a)"></div></div>'
+            . '<div class="pmn-z" style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:' . $f(.6, 1.1, 5, 12) . ';font-size:' . $f(1.4, 2.5, 13, 24) . ';color:#c2ced9"><span>' . $this->Clock($pos) . ' / ' . $this->Clock($dur) . '</span>'
             . '<span style="color:#fff;font-weight:700;font-size:1.15em">' . $esc($end) . '</span></div></div>'
-            . '</div></div></div>';
+            . '</div></div></div></div>';
     }
 
     // ------------------------------------------------------------------ History and kids' screen time (2.0)
