@@ -3554,6 +3554,7 @@ class PlexMediathek extends IPSModuleStrict
             . '.pmn-c>span{font-size:clamp(13px,2.1vw,22px)!important}'
             . '.pmn-su{font-size:clamp(17px,3.2vw,30px)!important}'
             . '.pmn-m{font-size:clamp(15px,2.7vw,26px)!important}'
+            . '.pmn-a{font-size:clamp(14px,2.5vw,24px)!important}'
             . '.pmn-i{font-size:clamp(14px,2.4vw,23px)!important}'
             . '.pmn-s{font-size:clamp(15px,2.6vw,24px)!important;-webkit-line-clamp:6!important}'
             . '.pmn-z{font-size:clamp(15px,2.8vw,26px)!important}'
@@ -3561,6 +3562,7 @@ class PlexMediathek extends IPSModuleStrict
             . '}</style>';
         // 2.7.3: gear/hook mode – the tile page has scripts (info window, seeking on the time line)
         $hook = $this->ReadPropertyBoolean('NowPlayingSwitch');
+        $cast = $this->CastData((string)($i['k'] ?? ''), $srv);
         // 2.7.2: strip „similar movies / series“ across the full width at the bottom (hidden on low tiles)
         $sim = '';
         $simList = $this->SimilarData((string)($i['k'] ?? ''), $srv);
@@ -3591,6 +3593,8 @@ class PlexMediathek extends IPSModuleStrict
             . '<div class="pmn-ti" style="font-size:' . $f(4.2, 7.5, 22, 72) . ';font-weight:700;line-height:1.08;letter-spacing:-.015em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">' . $esc($i['title']) . '</div>'
             . ($i['sub'] !== '' ? '<div class="pmn-su" style="font-size:' . $f(1.9, 3.4, 15, 32) . ';color:#e1e8ee;font-weight:600">' . $esc($i['sub']) . '</div>' : '')
             . '<div class="pmn-m" style="font-size:' . $f(1.45, 2.6, 13, 24) . ';color:#c2ced9">' . $esc(implode('  ·  ', $line2)) . '</div>'
+            // 2.7.4: leading actors
+            . ($cast !== [] ? '<div class="pmn-a" style="font-size:' . $f(1.35, 2.4, 13, 22) . ';color:#d3dde6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="color:#8fa3b5">' . $esc($this->Translate('Starring')) . '</span> ' . $esc(implode(', ', $cast)) . '</div>' : '')
             . ($info !== '' ? '<div class="pmn-i" style="display:flex;gap:' . $f(1.6, 2.8, 12, 30) . ';flex-wrap:wrap;font-size:' . $f(1.3, 2.3, 12, 21) . ';color:#d3dde6">' . $info . '</div>' : '')
             . '</div>'
             . '<div class="pmn-r" style="flex:1;min-height:0;display:flex;flex-direction:column;gap:' . $gap . '">'
@@ -3600,6 +3604,33 @@ class PlexMediathek extends IPSModuleStrict
             . '<div class="pmn-z" style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:' . $f(.6, 1.1, 5, 12) . ';font-size:' . $f(1.4, 2.5, 13, 24) . ';color:#c2ced9"><span class="pmn-ck">' . $this->Clock($pos) . ' / ' . $this->Clock($dur) . '</span>'
             . '<span style="color:#fff;font-weight:700;font-size:1.15em">' . $esc($end) . '</span></div></div>'
             . '</div></div></div>' . $sim . '</div>';
+    }
+
+    /** 2.7.4: leading actors (max. 4) of the title playing, cached per title (Plex /library/metadata, Jellyfin People). @return string[] */
+    private function CastData(string $key, int $srv): array
+    {
+        if (!preg_match('/^[0-9a-f]{1,40}$/i', $key)) {
+            return [];
+        }
+        $c = json_decode($this->GetBuffer('Cast'), true);
+        if (is_array($c) && ($c['id'] ?? '') === $srv . '|' . $key && ($c['t'] ?? 0) > time() - 6 * 3600) {
+            return $c['l'];
+        }
+        $this->UseServer($srv);
+        try {
+            if ($this->JF()) {
+                $m = $this->JfJson('/Users/' . $this->JfUser() . '/Items/' . $key);
+                $l = array_values(array_map(static fn($p) => (string)$p['Name'], array_filter($m['People'] ?? [], static fn($p) => ($p['Type'] ?? '') === 'Actor')));
+            } else {
+                $m = $this->PlexJson('/library/metadata/' . $key)['Metadata'][0] ?? [];
+                $l = array_map(static fn($x) => (string)($x['tag'] ?? ''), $m['Role'] ?? []);
+            }
+        } finally {
+            $this->UseServer(0);
+        }
+        $l = array_slice(array_values(array_filter($l, static fn($n) => $n !== '')), 0, 4);
+        $this->SetBuffer('Cast', (string)json_encode(['id' => $srv . '|' . $key, 't' => time(), 'l' => $l], JSON_UNESCAPED_UNICODE));
+        return $l;
     }
 
     /**
