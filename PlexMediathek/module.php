@@ -2138,12 +2138,19 @@ class PlexMediathek extends IPSModuleStrict
         if (!in_array($Key, self::REMOTE_KEYS, true)) {
             return false;
         }
-        if ($Key === 'play') {
+        if ($Key === 'play' || $Key === 'pause') {
             // The remote has one play/pause key: pause when the selected player is playing, otherwise play.
+            // A title of the library runs: send it to the Plex / Jellyfin player itself – the same way that starts titles;
+            // TV keys (e.g. LG media controls) are often ignored by the Plex app.
             $now = $this->NowBanner();
-            if (($now['state'] ?? '') === 'playing') {
-                $Key = 'pause';
-            } else {
+            if ($now !== null) {
+                $Key = ($now['state'] ?? '') === 'playing' ? 'pause' : 'play';
+                if ($this->Command($Key)) {   // Command('play') also switches the Sonos soundbar to TV
+                    $this->SendDebug('Remote', $Key . ' -> player ok', 0);
+                    return true;
+                }
+                $this->SendDebug('Remote', $Key . ' -> player failed, TV key', 0);
+            } elseif ($Key === 'play') {
                 $this->SonosTV();
             }
         }
