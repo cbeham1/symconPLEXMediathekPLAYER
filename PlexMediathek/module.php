@@ -2080,6 +2080,13 @@ class PlexMediathek extends IPSModuleStrict
         if (!in_array($Key, self::REMOTE_KEYS, true)) {
             return false;
         }
+        if ($Key === 'play') {
+            // The remote has one play/pause key: pause when the selected player is playing, otherwise play.
+            $now = $this->NowBanner();
+            if (($now['state'] ?? '') === 'playing') {
+                $Key = 'pause';
+            }
+        }
         $mode = $this->ReadPropertyInteger('PowerMode');
         $ok = false;
         switch ($mode) {
@@ -2242,10 +2249,10 @@ class PlexMediathek extends IPSModuleStrict
     private function LGKey(string $key): bool
     {
         $ssap = ['volup' => 'ssap://audio/volumeUp', 'voldown' => 'ssap://audio/volumeDown', 'chup' => 'ssap://tv/channelUp', 'chdown' => 'ssap://tv/channelDown',
-            'play' => 'ssap://media.controls/play', 'pause' => 'ssap://media.controls/pause', 'stop' => 'ssap://media.controls/stop',
-            'rew' => 'ssap://media.controls/rewind', 'ff' => 'ssap://media.controls/fastForward'];
+            'stop' => 'ssap://media.controls/stop', 'rew' => 'ssap://media.controls/rewind', 'ff' => 'ssap://media.controls/fastForward'];
+        // Play/pause as real remote buttons: apps such as Plex ignore ssap://media.controls/play|pause.
         $buttons = ['up' => 'UP', 'down' => 'DOWN', 'left' => 'LEFT', 'right' => 'RIGHT', 'ok' => 'ENTER', 'back' => 'BACK', 'home' => 'HOME',
-            'menu' => 'MENU', 'info' => 'INFO', 'source' => 'INPUT'];
+            'menu' => 'MENU', 'info' => 'INFO', 'source' => 'INPUT', 'play' => 'PLAY', 'pause' => 'PAUSE'];
         if ($key === 'power') {
             if ($this->LGCall('ssap://system/turnOff') !== null) {
                 return true;
