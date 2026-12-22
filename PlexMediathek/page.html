@@ -280,7 +280,15 @@ document.getElementById('such').oninput=zeigen;document.getElementById('sort').o
 // 2.8.0: genre filter next to the sorting, filled from the genres of the loaded library
 var GEN='';
 document.getElementById('genre').onchange=function(){GEN=this.value;this.classList.toggle('an',!!GEN);zeigen()};
-function genres(){var z={},s=document.getElementById('genre');
+// 2.8.5: Plex delivers genres partly in English (agent language) – German names as TMDB/Plex use them, duplicates merged
+var GDE={'Action & Adventure':'Action & Abenteuer','Adventure':'Abenteuer','Biography':'Biografie','Children':'Kinder','Kids':'Kinder','Comedy':'Komödie',
+ 'Crime':'Krimi','Documentary':'Dokumentarfilm','Family':'Familie','Film-Noir':'Film Noir','Game Show':'Spielshow','History':'Historie',
+ 'Home and Garden':'Haus und Garten','Martial Arts':'Kampfsport','Music':'Musik','News':'Nachrichten','Reality':'Reality-TV','Romance':'Liebesfilm',
+ 'Sci-Fi':'Science Fiction','Science-Fiction':'Science Fiction','Sci-Fi & Fantasy':'Science Fiction & Fantasy','Short':'Kurzfilm','Soap':'Seifenoper',
+ 'Suspense':'Spannung','Talk Show':'Talkshow','Travel':'Reisen','TV Movie':'TV-Film','War':'Kriegsfilm','War & Politics':'Krieg & Politik','Sport':'Sport'};
+function gNorm(){if(T('All genres')=='All genres')return;
+ daten.forEach(function(x){if(!x.g)return;var u=[];x.g.forEach(function(g){g=GDE[g]||g;if(u.indexOf(g)<0)u.push(g)});x.g=u})}
+function genres(){var z={},s=document.getElementById('genre');gNorm();
  daten.forEach(function(x){(x.g||[]).forEach(function(g){z[g]=(z[g]||0)+1})});
  var l=Object.keys(z).sort(function(a,b){return a.localeCompare(b,'de')});
  if(GEN&&!z[GEN])GEN='';
