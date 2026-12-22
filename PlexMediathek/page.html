@@ -46,6 +46,8 @@ select{flex:none;padding:0 10px;cursor:pointer;outline:none}
 .b{background:#1d2731;border:1px solid #2c3a47;color:#cfdbe6;border-radius:16px;padding:5px 12px;cursor:pointer;font-size:13px;user-select:none}
 .b.an{background:#2f6fa3;border-color:#3d86c2;color:#fff}.b.klein{padding:3px 9px;font-size:12px}
 .raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px;padding:12px 10px 20px}
+/* 2.7.5: wide screens (PC browser) – "Covers" clearly larger than "Small covers"; tablets unchanged */
+@media(min-width:1440px){.raster.v-c{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}}
 .k{cursor:pointer;position:relative}.k img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;background:#1d2731;display:block}
 .k .ti{font-size:14px;margin-top:5px;line-height:1.25;max-height:2.5em;overflow:hidden}.k .un{font-size:12.5px;color:#7f93a6;margin-top:2px}
 .k .gs{position:absolute;top:4px;right:4px;background:#1f8f5f;color:#fff;border-radius:10px;font-size:11px;padding:1px 6px}
@@ -319,7 +321,8 @@ function messen(){var r=document.getElementById('ras'),cs=getComputedStyle(r),h=
  // more than a third of a row would stay empty: shrink the covers a little so one more row fits exactly
  if(k&&rf-rows>0.33){var im=k.querySelector('img'),ih=im?im.offsetHeight:kh*0.8,txt=kh-ih;rows++;
   var nih=(h-pad-gap*(rows-1))/rows-txt-2,w=Math.floor(nih/1.5);
-  if(w>=60){r.style.gridTemplateColumns='repeat(auto-fill,'+w+'px)';r.style.justifyContent='space-between';cs=getComputedStyle(r);
+  // 2.7.5: on wide screens shrink "Covers" at most 12 %, otherwise they looked like "Small covers" (tablets unchanged)
+  if(w>=60&&(VW!='c'||window.innerWidth<1440||w>=k.offsetWidth*0.88)){r.style.gridTemplateColumns='repeat(auto-fill,'+w+'px)';r.style.justifyContent='space-between';cs=getComputedStyle(r);
    k=r.querySelector('.k');kh=k.offsetHeight;rows=Math.max(1,Math.floor((h-pad+gap)/(kh+gap)))}else rows--}
  var cols=cs.gridTemplateColumns.split(' ').filter(Boolean).length||1;PER=cols*rows}
 function malen(dx){var r=document.getElementById('ras'),b=document.body,l=LISTE;
