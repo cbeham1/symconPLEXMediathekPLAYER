@@ -1,6 +1,6 @@
-## Update 2.7.4 (Beta im Store): „Jetzt läuft“ mit ähnlichen Filmen, Darstellern und Zeitleiste, TV-Status, Tablet-Ansichten
+## Update 2.7.5 (Beta im Store): „Jetzt läuft“ mit ähnlichen Filmen, Darstellern und Zeitleiste, TV-Status, Tablet-Ansichten
 
-Seit Beitrag #10 (2.3.3) ist einiges dazugekommen. Hier die wichtigsten Neuerungen bis 2.7.4:
+Seit Beitrag #10 (2.3.3) ist einiges dazugekommen. Hier die wichtigsten Neuerungen bis 2.7.5:
 
 ### 📺 Kachel „Jetzt läuft“
 - **Ähnliche Filme / Serien:** Unten zieht sich eine Posterleiste über die ganze Kachelbreite, gefüllt mit passenden Titeln aus der eigenen Mediathek. Bei Plex kommen sie aus „Ähnliche“ bzw. „Mehr davon“, bei Jellyfin aus „Ähnliche“. Antippen öffnet ein **Infofenster** mit Beschreibung, Jahr, Laufzeit, FSK, Genre, Regie und Darstellern. Darin gibt es *Am TV abspielen* bzw. *Fortsetzen* / *Von Anfang*. Titel aus PIN-geschützten Bibliotheken werden nicht angezeigt.
@@ -18,6 +18,7 @@ Seit Beitrag #10 (2.3.3) ist einiges dazugekommen. Hier die wichtigsten Neuerung
 ### 📱 Tablet-Ansichten (2.7)
 - Bei Tablet-Breiten steht das Banner links, die Leisten stehen rechts daneben. So gibt es kein seitliches Scrollen mehr.
 - Der Kachelrahmen hat keine Mindesthöhe mehr, und der Platz für die Kachelüberschrift ist abschaltbar.
+- Ansicht „Cover“ ist im PC-Browser (ab 1440 px Breite) jetzt deutlich größer als „Kleine Cover“. Auf Tablets bleibt sie wie bisher.
 - Fernbedienung im Mediathek-Stil: Ein/Aus und Zahnrad sind gleich große Glas-Tasten.
 
 ### Update einspielen
@@ -26,6 +27,5 @@ Infofenster und Zeitleiste in „Jetzt läuft“ gibt es nur im Modus mit Zahnra
 
 Rückmeldungen sind willkommen, besonders wenn das Springen in der Zeitleiste mit eurem Player nicht klappt (bitte mit Player bzw. TV-Modell).
 
-*[Screenshot einfügen: „Jetzt läuft“ mit Darstellern und Leiste „Ähnliche Filme“ · Infofenster]*
 
 Alle Details: https://github.com/cbeham1/symconPLEXMediathekPLAYER/blob/main/README.de.md
