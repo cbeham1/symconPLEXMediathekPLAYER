@@ -512,6 +512,11 @@
                     ]
                 },
                 {
+                    "type": "CheckBox",
+                    "name": "GroupCollections",
+                    "caption": "Group films by collection (one cover per collection, e.g. „Collection Star Wars“)"
+                },
+                {
                     "type": "Select",
                     "name": "ColorScheme",
                     "caption": "Colour scheme",

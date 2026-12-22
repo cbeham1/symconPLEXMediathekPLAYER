@@ -110,6 +110,7 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterPropertyBoolean('ViewList', true);
         $this->RegisterPropertyBoolean('ViewShelves', true);
         $this->RegisterPropertyInteger('Navigation', 2);            // 0 scroll, 1 pages, 2 pages + A–Z bar
+        $this->RegisterPropertyBoolean('GroupCollections', false);  // 2.9.0: one cover per collection (Plex collections, Jellyfin box sets)
         $this->RegisterPropertyInteger('ColorScheme', 0);           // 0 Plex gold, 1 accent of the visualisation, 2 Jellyfin, 3 light
         $this->RegisterPropertyInteger('IdleStyle', 0);
         $this->RegisterPropertyBoolean('NowPlayingSwitch', true);    // 2.5: tile as hook page with gear to switch the idle picture per device
@@ -996,6 +997,9 @@ class PlexMediathek extends IPSModuleStrict
                 }
                 $stale = false;
                 $items = $this->Items($k, $stale, true);
+                if ($this->ReadPropertyBoolean('GroupCollections')) {
+                    $items = $this->GroupCollections($k, $items);
+                }
                 echo json_encode($stale ? ['stale' => true, 'items' => $items] : $items, JSON_UNESCAPED_UNICODE);
                 return;
             case 'episodes':
@@ -3275,6 +3279,97 @@ class PlexMediathek extends IPSModuleStrict
         return $l;
     }
 
+    /**
+     * 2.9.0: collections of a library (Plex collections, Jellyfin box sets) → [['id','t','th','ar','m' => member keys]].
+     * Cached per library for 1 h; on errors the last result (or nothing) is used, the list then stays ungrouped.
+     */
+    private function Collections(string $key): array
+    {
+        $file = $this->Dir() . 'coll_' . preg_replace('/[^A-Za-z0-9]/', '', $key) . '.json';
+        $old = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
+        if (is_array($old) && time() - filemtime($file) < 3600) {
+            return $old;
+        }
+        $out = [];
+        try {
+            if ($this->JF()) {
+                $bs = $this->JfJson('/Users/' . $this->JfUser() . '/Items?IncludeItemTypes=BoxSet&Recursive=true&Limit=300', $this->ListTimeout());
+                if ($bs === null) {
+                    throw new Exception('box sets');
+                }
+                foreach ($bs['Items'] ?? [] as $b) {
+                    $id = (string)($b['Id'] ?? '');
+                    $ch = $this->JfJson('/Users/' . $this->JfUser() . '/Items?ParentId=' . $id . '&Limit=200');
+                    $m = array_map(static fn($c) => (string)($c['Id'] ?? ''), $ch['Items'] ?? []);
+                    $out[] = ['id' => $id, 't' => (string)($b['Name'] ?? ''),
+                        'th' => isset($b['ImageTags']['Primary']) ? 'jf/' . $id . '/Primary/' . $b['ImageTags']['Primary'] : '',
+                        'ar' => !empty($b['BackdropImageTags'][0]) ? 'jf/' . $id . '/Backdrop/' . $b['BackdropImageTags'][0] : '', 'm' => $m];
+                }
+            } else {
+                $cs = $this->PlexJson('/library/sections/' . $key . '/collections', $this->ListTimeout());
+                if ($cs === null) {
+                    throw new Exception('collections');
+                }
+                foreach ($cs['Metadata'] ?? [] as $c) {
+                    $rk = (string)($c['ratingKey'] ?? '');
+                    $ch = $this->PlexJson('/library/collections/' . $rk . '/children');
+                    $m = array_map(static fn($x) => (string)($x['ratingKey'] ?? ''), $ch['Metadata'] ?? []);
+                    $out[] = ['id' => $rk, 't' => (string)($c['title'] ?? ''), 'th' => (string)($c['thumb'] ?? ''), 'ar' => (string)($c['art'] ?? ''), 'm' => $m];
+                }
+            }
+        } catch (Throwable $x) {
+            $this->SendDebug('Collections', $x->getMessage(), 0);
+            return is_array($old) ? $old : [];
+        }
+        file_put_contents($file, json_encode($out, JSON_UNESCAPED_UNICODE));
+        return $out;
+    }
+
+    /** 2.9.0: replace the films of a collection (at least 2 in this library) by one entry typ 'coll' with the films in 'm' */
+    private function GroupCollections(string $key, array $items): array
+    {
+        $byKey = [];
+        foreach ($items as $i => $x) {
+            $byKey[(string)$x['k']] = $i;
+        }
+        $used = [];
+        $groups = [];
+        foreach ($this->Collections($key) as $c) {
+            $m = [];
+            foreach ($c['m'] as $k) {
+                if (isset($byKey[$k]) && !isset($used[$k]) && ($items[$byKey[$k]]['typ'] ?? '') !== 'show') {
+                    $m[] = $items[$byKey[$k]];
+                }
+            }
+            if (count($m) < 2) {
+                continue;
+            }
+            foreach ($m as $x) {
+                $used[(string)$x['k']] = true;
+            }
+            usort($m, static fn($a, $b) => ($a['y'] ?: 9999) <=> ($b['y'] ?: 9999));
+            // own poster if the server has one as a normal image, else the poster of the first film
+            $th = preg_match('#^(/library/metadata/\d+/thumb/\d+|jf/[0-9a-f]{32}/Primary/[0-9a-f]+)$#', $c['th']) ? $c['th'] : $m[0]['th'];
+            $ar = preg_match('#^(/library/metadata/\d+/art/\d+|jf/[0-9a-f]{32}/Backdrop/[0-9a-f]+)$#', $c['ar']) ? $c['ar'] : $m[0]['ar'];
+            $g = [];
+            foreach ($m as $x) {
+                foreach ($x['g'] ?? [] as $gg) {
+                    if (!in_array($gg, $g, true)) {
+                        $g[] = $gg;
+                    }
+                }
+            }
+            $groups[] = ['k' => 'c' . $c['id'], 'typ' => 'coll', 't' => $c['t'], 'ot' => '', 'y' => $m[0]['y'], 'th' => $th, 'ar' => $ar,
+                's' => '', 'g' => $g, 'n' => count($m), 'nv' => count(array_filter($m, static fn($x) => ($x['v'] ?? 0) > 0)),
+                'a' => max(array_map(static fn($x) => (int)($x['a'] ?? 0), $m)), 'r' => null, 'v' => 0, 'o' => 0, 'd' => 0, 'fsk' => null, 'm' => $m];
+        }
+        if ($groups === []) {
+            return $items;
+        }
+        $rest = array_values(array_filter($items, static fn($x) => !isset($used[(string)$x['k']])));
+        return array_merge($rest, $groups);
+    }
+
     private function Entry(array $m): array
     {
         $e = [
@@ -5018,7 +5113,7 @@ class PlexMediathek extends IPSModuleStrict
         if ($server === '') {
             $server = $this->ServerInfo()['name'] ?? $this->Srv();
         }
-        $words = ['Loading …', 'Plex not reachable', 'No titles', 'Search titles …', 'A – Z', 'Newest', 'Year', 'Rating', 'Unwatched', 'All genres',
+        $words = ['Loading …', 'Plex not reachable', 'No titles', 'Search titles …', 'A – Z', 'Newest', 'Year', 'Rating', 'Unwatched', 'All genres', 'Collection %s', '%d films',
             'This category is protected.', 'Enter code', 'Enter security code', 'No connection', 'Play on TV', 'Resume', 'From the start',
             'Continue', 'Play', 'Season', 'Seasons', 'Episodes', 'watched', 'Genre', 'Director', 'Starring', 'at', 'remaining', 'titles',
             'No episodes', 'Loading episodes …', 'Command not received (Plex app open?)', 'TV on', 'TV off', 'Ready', 'Lock again',

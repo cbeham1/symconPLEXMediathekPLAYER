@@ -31,7 +31,11 @@
 input,select{background:#0e141a;border:1px solid #26323e;color:#e6eef5;border-radius:10px;font-size:15px;height:42px}
 input[type=search]{width:100%;padding:0 12px 0 36px;outline:none}input[type=search]:focus,select:focus{border-color:#e5a00d}
 select{flex:none;padding:0 10px;cursor:pointer;outline:none}
-#genre{max-width:220px}#genre.an{border-color:var(--acc,#e5a00d);color:var(--acc,#e5a00d)}
+#genre{max-width:220px}
+/* 2.9.0: collection cover – stacked look + number of films */
+.k.ko img{box-shadow:5px -5px 0 -1px #2c3a47,10px -10px 0 -2px #1d2731}
+.k .kb{position:absolute;top:6px;left:6px;background:#000c;color:#fff;border-radius:8px;font-size:12px;font-weight:700;padding:2px 7px}
+#zur{max-width:260px;overflow:hidden;text-overflow:ellipsis}#genre.an{border-color:var(--acc,#e5a00d);color:var(--acc,#e5a00d)}
 .tog{flex:none;height:42px;display:flex;align-items:center;gap:6px;padding:0 14px;border:1px solid #26323e;background:#0e141a;border-radius:10px;
  color:#a9b9c7;font-size:15px;font-weight:600;cursor:pointer;user-select:none;white-space:nowrap}
 .tog.an{border-color:#e5a00d;color:#f2b42a;background:#2a210c}
@@ -217,7 +221,7 @@ body.hell.banan .ban::before{background:linear-gradient(90deg,#10161cf2 0%,#1016
 <div class="kopf"><div class="seg" id="gr"></div><div class="seg u" id="un"></div>
 <div class="such"><span>⌕</span><input type="search" id="such"></div>
 <select id="sort"></select><select id="genre" style="display:none"></select>
-<span class="tog" id="ung"></span><span class="tog" id="sperr" style="display:none;padding:0 12px">🔒</span><span class="vw" id="vw" style="display:none"></span><span class="anz" id="anz"></span></div>
+<span class="tog" id="ung"></span><span class="tog" id="sperr" style="display:none;padding:0 12px">🔒</span><span class="vw" id="vw" style="display:none"></span><span class="tog an" id="zur" style="display:none"></span><span class="anz" id="anz"></span></div>
 </div>
 <div id="wrap"><div class="raster" id="ras"></div><span class="pfx l" id="pl">‹</span><span class="pfx r" id="pr">›</span><div class="abc" id="abc"></div></div>
 <div class="seiten" id="seiten"></div>
@@ -287,7 +291,8 @@ var GDE={'Action & Adventure':'Action & Abenteuer','Adventure':'Abenteuer','Biog
  'Sci-Fi':'Science Fiction','Science-Fiction':'Science Fiction','Sci-Fi & Fantasy':'Science Fiction & Fantasy','Short':'Kurzfilm','Soap':'Seifenoper',
  'Suspense':'Spannung','Talk Show':'Talkshow','Travel':'Reisen','TV Movie':'TV-Film','War':'Kriegsfilm','War & Politics':'Krieg & Politik','Sport':'Sport'};
 function gNorm(){if(T('All genres')=='All genres')return;
- daten.forEach(function(x){if(!x.g)return;var u=[];x.g.forEach(function(g){g=GDE[g]||g;if(u.indexOf(g)<0)u.push(g)});x.g=u})}
+ function n(x){if(!x.g)return;var u=[];x.g.forEach(function(g){g=GDE[g]||g;if(u.indexOf(g)<0)u.push(g)});x.g=u}
+ daten.forEach(function(x){n(x);(x.m||[]).forEach(n)})}
 function genres(){var z={},s=document.getElementById('genre');gNorm();
  daten.forEach(function(x){(x.g||[]).forEach(function(g){z[g]=(z[g]||0)+1})});
  var l=Object.keys(z).sort(function(a,b){return a.localeCompare(b,'de')});
@@ -300,22 +305,33 @@ function laden(){if(!sAkt)return;var r=document.getElementById('ras');
  r.innerHTML='<div class="leer">'+e(T('Loading …'))+'</div>';
  get('a=list&k='+sAkt,function(d){if(d&&d.locked){TOK='';kopf();gesperrt();pin(laden);return}
   alt=!!(d&&d.stale);if(alt)d=d.items;
-  daten=d||[];genres();if(!d||(alt&&!daten.length)){document.getElementById('anz').textContent='';r.innerHTML='<div class="leer">'+e(T('Plex not reachable'))+'</div>'}else zeigen()})}
+  daten=d||[];SAMM=null;genres();if(!d||(alt&&!daten.length)){document.getElementById('anz').textContent='';r.innerHTML='<div class="leer">'+e(T('Plex not reachable'))+'</div>'}else zeigen()})}
 var alt=false;
 function zeigen(){var q=document.getElementById('such').value.toLowerCase().trim(),so=document.getElementById('sort').value;
- var l=daten.filter(function(x){if(ungesehen&&(x.typ=='show'?x.nv>=x.n:x.v>0))return false;if(GEN&&(x.g||[]).indexOf(GEN)<0)return false;return !q||(x.t+' '+x.ot).toLowerCase().indexOf(q)>=0});
+ // 2.9.0: inside a collection only its films are shown
+ var zr=document.getElementById('zur');zr.style.display=SAMM?'flex':'none';if(SAMM)zr.textContent='‹ '+sammName(SAMM);
+ var l=(SAMM?SAMM.m:daten).filter(function(x){if(ungesehen&&(x.typ=='show'||x.typ=='coll'?x.nv>=x.n:x.v>0))return false;if(GEN&&(x.g||[]).indexOf(GEN)<0)return false;
+  return !q||(x.t+' '+x.ot+(x.m?' '+x.m.map(function(y){return y.t}).join(' '):'')).toLowerCase().indexOf(q)>=0});
  l.sort(function(a,b){return so=='t'?a.t.localeCompare(b.t,'de'):so=='y'?b.y-a.y:so=='r'?(b.r||0)-(a.r||0):b.a-a.a});
+ if(SAMM&&so=='t')l.sort(function(a,b){return (a.y||9999)-(b.y||9999)});
  var an=document.getElementById('anz');an.textContent=l.length+' '+T('titles')+(alt?' · '+T('server not responding – last list'):'');an.style.color=alt?'#ffb020':'';
  LISTE=l;PG=0;malen()}
 // ---- 1.6: views, pages, A–Z ----
 var LISTE=[],PG=0,PER=0,VW=LS.get(P+'v');if(CFG.vo.indexOf(VW)<0)VW=CFG.vo.indexOf(CFG.vd)>=0?CFG.vd:'c';
 var NAV=CFG.nav||0;
-function karte(x){var gs=x.typ=='show'?(x.n&&x.nv>=x.n):x.v>0,pr='';
+var SAMM=null;
+function sammName(x){return /sammlung|collection|reihe|saga|trilog/i.test(x.t)?x.t:T('Collection %s').replace('%s',x.t)}
+function sammKarte(x){var gs=x.nv>=x.n;
+ return '<div class="k ko" data-k="'+x.k+'"><img loading="lazy" src="'+bild(x.th)+'" alt=""><span class="kb">▤ '+x.n+'</span>'+(gs?'<span class="gs">✓</span>':'')
+ +'<div class="ti">'+e(sammName(x))+'</div><div class="un">'+e(T('%d films').replace('%d',x.n))+'</div></div>'}
+function karte(x){if(x.typ=='coll')return sammKarte(x);var gs=x.typ=='show'?(x.n&&x.nv>=x.n):x.v>0,pr='';
  if(x.typ!='show'&&x.o>0&&x.d)pr='<div class="bar"><i style="width:'+Math.min(100,x.o/600/x.d)+'%"></i></div>';
  if(x.typ=='show'&&x.nv>0&&x.nv<x.n)pr='<div class="bar"><i style="width:'+(100*x.nv/x.n)+'%"></i></div>';
  return '<div class="k" data-k="'+x.k+'"><img loading="lazy" src="'+bild(x.th)+'" alt="">'+pr+(gs?'<span class="gs">✓</span>':'')
  +'<div class="ti">'+e(x.t)+'</div><div class="un">'+(x.y||'')+(x.typ=='show'?' · '+x.st+' '+e(T(x.st==1?'Season':'Seasons')):'')+'</div></div>'}
-function zeile(x){var gs=x.typ=='show'?(x.n&&x.nv>=x.n):x.v>0,info='';
+function zeile(x){if(x.typ=='coll')return '<div class="li-z k" data-k="'+x.k+'"><img loading="lazy" src="'+bild(x.th)+'" alt=""><div class="t"><div>'+e(sammName(x))+'</div><small>'
+  +e(T('%d films').replace('%d',x.n))+(x.nv?' · '+x.nv+'/'+x.n+' ✓':'')+'</small></div><span class="c">'+(x.y||'')+'</span><span class="c d"></span><span class="c r"></span><span></span><span class="go">▤</span></div>';
+ var gs=x.typ=='show'?(x.n&&x.nv>=x.n):x.v>0,info='';
  if(x.typ!='show'&&x.o>0&&x.d)info=T('at')+' '+zeit(x.o);else if(x.typ=='show')info=x.st+' '+T(x.st==1?'Season':'Seasons')+(x.nv>0&&x.nv<x.n?' · '+x.nv+'/'+x.n:'');else if(gs)info='✓ '+T('watched');
  var dur=x.typ=='show'?(x.n?x.n+' '+T('Episodes'):''):(x.d?zeit(x.d*60000):'');
  return '<div class="li-z k" data-k="'+x.k+'"><img loading="lazy" src="'+bild(x.th)+'" alt=""><div class="t"><div>'+e(x.t)+'</div><small>'+e(info)+'</small></div>'
@@ -387,7 +403,9 @@ var NVW={c:'Covers',s:'Small covers',l:'Large covers',li:'List',r:'Shelves'};
   if(a){r.setProperty('--acc',a);r.setProperty('--acc2',a);var on='';try{on=getComputedStyle(w.document.documentElement).getPropertyValue('--on-accent-color').trim()}catch(x){}r.setProperty('--onacc',on||'#fff')}}})();
 document.getElementById('ras').onclick=function(ev){var sp=ev.target.closest('.sp');if(sp){var rr=sp.parentNode.querySelector('.r');rr.scrollLeft+=(sp.classList.contains('l')?-1:1)*rr.clientWidth*.9;return}
  var k=ev.target.closest('.k');if(!k)return;
- var x=daten.filter(function(d){return d.k==k.getAttribute('data-k')})[0];if(x)detail(x)};
+ var kk=k.getAttribute('data-k'),x=(SAMM?SAMM.m:daten).concat(daten).filter(function(d){return d.k==kk})[0];if(!x)return;
+ if(x.typ=='coll'){SAMM=x;PG=0;zeigen();return}detail(x)};
+document.getElementById('zur').onclick=function(){SAMM=null;zeigen()};
 document.getElementById('ov').onclick=function(ev){if(ev.target.id=='ov')zu()};
 function zu(){document.getElementById('ov').classList.remove('an')}
 function fskFarbe(a){return a<=0?'#e6e6e6':a<=6?'#ffd200':a<=12?'#36b24a':a<=16?'#2f8ee0':'#e5413a'}
