@@ -33,11 +33,13 @@ input[type=search]{width:100%;padding:0 12px 0 36px;outline:none}input[type=sear
 select{flex:none;padding:0 10px;cursor:pointer;outline:none}
 #genre{max-width:220px}
 /* 2.9.0: collection cover – stacked look + number of films */
-.k.ko img{box-shadow:5px -5px 0 -1px #2c3a47,10px -10px 0 -2px #1d2731;outline:2px solid var(--acc,#e5a00d);outline-offset:-2px}
-/* 2.9.1: clearly visible band "COLLECTION · 9" across the top of the cover */
-.k .kb{position:absolute;top:0;left:0;right:0;border-radius:6px 6px 0 0;background:var(--acc,#e5a00d);color:var(--onacc,#111);text-align:center;
- font-size:clamp(11px,.85vw,14px);font-weight:800;letter-spacing:.07em;text-transform:uppercase;padding:5px 2px;box-shadow:0 2px 8px #0008;white-space:nowrap;overflow:hidden}
-.k.ko .gs{top:32px}.raster.v-s .k .kb{font-size:10px;padding:3px 1px;letter-spacing:.02em}
+/* 2.9.2: collection = quiet stack of cards behind the poster, count as glass pill, "Collection · 3 films" in the accent colour */
+.k.ko{margin-top:4px}.k.ko img{box-shadow:0 -6px 0 -3px #9fb3c4bb,0 -11px 0 -7px #9fb3c460,0 6px 16px #0007}
+.k .kb{position:absolute;top:7px;left:7px;background:#0b1015cc;backdrop-filter:blur(6px);color:#fff;border:1px solid #ffffff30;border-radius:999px;
+ font-size:12px;font-weight:700;padding:3px 9px 3px 7px;display:flex;align-items:center;gap:5px;line-height:1}
+.k .kb svg{width:12px;height:12px;fill:currentColor}
+.k.ko .un{color:var(--acc,#e5a00d);font-weight:600}
+.raster.v-s .k .kb{font-size:10px;padding:2px 6px}
 .sgr{padding:4px 34px 30px}.sgr h3{margin:6px 0 12px;font-size:18px;color:#cfdbe6}.sgr .raster{padding:0}
 .zs{position:absolute;left:14px;top:14px;z-index:3;height:38px;padding:0 14px;border-radius:19px;background:#0009;border:1px solid #ffffff22;display:flex;align-items:center;cursor:pointer;color:#e6eef5;font-weight:600}
 .zs:hover{background:var(--acc,#e5a00d);color:var(--onacc,#111)}
@@ -329,8 +331,8 @@ var NAV=CFG.nav||0;
 var SAMM=null;
 function sammName(x){return /sammlung|collection|reihe|saga|trilog/i.test(x.t)?x.t:T('Collection %s').replace('%s',x.t)}
 function sammKarte(x){var gs=x.nv>=x.n;
- return '<div class="k ko" data-k="'+x.k+'"><img loading="lazy" src="'+bild(x.th)+'" alt=""><span class="kb">▤ '+e(T('Collection'))+' · '+x.n+'</span>'+(gs?'<span class="gs">✓</span>':'')
- +'<div class="ti">'+e(x.t)+'</div><div class="un">'+e(T('%d films').replace('%d',x.n))+'</div></div>'}
+ return '<div class="k ko" data-k="'+x.k+'"><img loading="lazy" src="'+bild(x.th)+'" alt=""><span class="kb"><svg viewBox="0 0 16 16"><rect x="1" y="5" width="14" height="10" rx="2"/><rect x="3" y="2.5" width="10" height="1.6" rx=".8" opacity=".7"/><rect x="5" y="0" width="6" height="1.6" rx=".8" opacity=".45"/></svg>'+x.n+'</span>'+(gs?'<span class="gs">✓</span>':'')
+ +'<div class="ti">'+e(x.t)+'</div><div class="un">'+e(T('Collection'))+' · '+e(T('%d films').replace('%d',x.n))+'</div></div>'}
 // 2.9.1: collection window like the film window – poster, facts, summary, below the films as covers (tap = film window with way back)
 function sammDetail(x){var m=x.m.slice().sort(function(a,b){return (a.y||9999)-(b.y||9999)}),ys=m.map(function(y){return y.y}).filter(Boolean),ch=[];
  ch.push('<span>▤ '+e(T('%d films').replace('%d',x.n))+'</span>');
