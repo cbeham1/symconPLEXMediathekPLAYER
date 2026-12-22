@@ -1100,7 +1100,7 @@ class PlexMediathek extends IPSModuleStrict
                 if (is_array($np)) {
                     $np['s'] = $this->alt ? 1 : 0;
                 }
-                echo json_encode(['tv' => $this->RemotePower(), 'np' => $np], JSON_UNESCAPED_UNICODE);
+                echo json_encode(['tv' => $this->RemotePower(), 'np' => $np, 'sonos' => $this->GetBuffer('SonosLast')], JSON_UNESCAPED_UNICODE);
                 return;
             case 'input':
                 echo json_encode(['ok' => $this->RemoteInput((string)($_GET['i'] ?? ''))]);
@@ -2082,6 +2082,7 @@ class PlexMediathek extends IPSModuleStrict
     {
         $given = trim($this->ReadPropertyString('SonosHost'));
         if ($given === '') {
+            $this->SonosLog('no IP address set');
             return false;
         }
         // Any speaker of the room may be entered (e.g. a surround or the sub): use the soundbar the room belongs to.
@@ -2091,21 +2092,21 @@ class PlexMediathek extends IPSModuleStrict
         } else {
             [$host, $rincon] = $this->SonosMaster($given);
             if ($rincon === '') {
-                $this->SendDebug('Sonos', "$given not reachable or no Sonos", 0);
+                $this->SonosLog("$given not reachable or no Sonos");
                 return false;
             }
             $this->SetBuffer('SonosRincon', $given . '|' . $host . '|' . $rincon);
-            $this->SendDebug('Sonos', "$given -> soundbar $host ($rincon)", 0);
+            $this->SonosLog("$given -> soundbar $host ($rincon)");
         }
         $media = $this->SonosSoap($host, 'GetMediaInfo');
         if ($media === null) {
             $this->SetBuffer('SonosRincon', '');
-            $this->SendDebug('Sonos', "$host not reachable", 0);
+            $this->SonosLog("$host not reachable");
             return false;
         }
         $uri = html_entity_decode(preg_match('#<CurrentURI>([^<]*)#', $media, $m) ? $m[1] : '');
         if (strpos($uri, 'x-sonos-htastream:') === 0) {
-            $this->SendDebug('Sonos', 'already on TV', 0);
+            $this->SonosLog('already on TV');
             return true;
         }
         if (strpos($uri, 'x-rincon:') === 0) {
@@ -2115,8 +2116,15 @@ class PlexMediathek extends IPSModuleStrict
         $tv = 'x-sonos-htastream:' . $rincon . ':spdif';
         $ok = $this->SonosSoap($host, 'SetAVTransportURI', '<CurrentURI>' . htmlspecialchars($tv) . '</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>') !== null
             && $this->SonosSoap($host, 'Play', '<Speed>1</Speed>') !== null;
-        $this->SendDebug('Sonos', 'TV input ' . ($ok ? 'ok' : 'failed') . " (was: $uri)", 0);
+        $this->SonosLog('TV input ' . ($ok ? 'ok' : 'failed') . " (was: $uri)");
         return $ok;
+    }
+
+    /** Debug line, also kept as the last Sonos result for the remote status (hook a=rstatus). */
+    private function SonosLog(string $msg): void
+    {
+        $this->SendDebug('Sonos', $msg, 0);
+        $this->SetBuffer('SonosLast', date('H:i:s') . ' ' . $msg);
     }
 
     /** Soundbar (main player) of the room a Sonos speaker belongs to: [host, RINCON id]; RINCON '' = not found. */
@@ -2152,7 +2160,11 @@ class PlexMediathek extends IPSModuleStrict
             . '<s:Body><u:' . $action . ' xmlns:u="' . $ns . '"><InstanceID>0</InstanceID>' . $args . '</u:' . $action . '></s:Body></s:Envelope>';
         [$c, $b] = $this->Http('POST', 'http://' . $host . ':1400/MediaRenderer/AVTransport/Control', $body,
             ['Content-Type: text/xml; charset="utf-8"', 'SOAPACTION: "' . $ns . '#' . $action . '"'], 4);
-        return $c === 200 ? $b : null;
+        if ($c !== 200) {
+            $this->SonosLog("$action on $host: HTTP $c " . substr(strip_tags($b), 0, 80));
+            return null;
+        }
+        return $b;
     }
 
     // ------------------------------------------------------------------ Remote control (2.2)
