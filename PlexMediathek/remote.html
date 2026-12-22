@@ -188,6 +188,8 @@ function pad(){var p=document.getElementById('pad');if(!p)return;var x0=0,y0=0,m
  p.onpointerup=p.onpointercancel=function(ev){dot.style.opacity=0;if(!moved&&ev.type=='pointerup')send('ok')}}
 // status: power, title playing (style D)
 function zeige(){var s=ST,on=!!(s&&s.tv===true),np=s&&s.np;
+ // 2.9.4: no Plex / Jellyfin title – name of the TV app in the foreground (Disney+, Netflix …)
+ if(on&&!(np&&np.t)&&s.app)np={t:s.app};
  var a=document.getElementById('stA');if(a)a.textContent=(on?'● '+T('on'):'○ '+T('off'))+(np&&np.t?' · '+np.t:'');
  var b=document.getElementById('stB');if(b)b.className='led'+(on?' on':'');
  var c=document.getElementById('stC');if(c)c.className=on?'on':'';

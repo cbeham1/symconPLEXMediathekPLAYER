@@ -1104,7 +1104,10 @@ class PlexMediathek extends IPSModuleStrict
                 if (is_array($np)) {
                     $np['s'] = $this->alt ? 1 : 0;
                 }
-                echo json_encode(['tv' => $this->RemotePower(), 'np' => $np, 'sonos' => $this->GetBuffer('SonosLast')], JSON_UNESCAPED_UNICODE);
+                $tv = $this->RemotePower();
+                // 2.9.4: nothing from Plex / Jellyfin – show the app in the foreground of the TV (Disney+, Netflix …)
+                $app = (!is_array($np) || empty($np['t'])) && $tv === true ? $this->TVApp() : '';
+                echo json_encode(['tv' => $tv, 'np' => $np, 'app' => $app, 'sonos' => $this->GetBuffer('SonosLast')], JSON_UNESCAPED_UNICODE);
                 return;
             case 'input':
                 echo json_encode(['ok' => $this->RemoteInput((string)($_GET['i'] ?? ''))]);
