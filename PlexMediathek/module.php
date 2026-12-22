@@ -3530,8 +3530,28 @@ class PlexMediathek extends IPSModuleStrict
             . '.pmn-z{font-size:clamp(15px,2.8vw,26px)!important}'
             . '.pmn-p>div:first-child{height:clamp(8px,1.5vw,14px)!important}'
             . '}</style>';
+        // 2.7.2: strip „similar movies / series“ across the full width at the bottom (hidden on low tiles)
+        $sim = '';
+        $simList = $this->SimilarData((string)($i['k'] ?? ''), $srv);
+        if ($simList !== []) {
+            $pad = $f(1.8, 3.2, 12, 40);
+            $cards = '';
+            foreach ($simList as $x) {
+                $label = $x['t'] . ($x['y'] > 0 ? ' (' . $x['y'] . ')' : '');
+                $cards .= '<div' . ($srv === 0 ? $this->PlayAttr($x['k']) : '') . ' title="' . $esc($label) . '" style="flex:none;width:calc((100cqh - 22px) * .6667);display:flex;flex-direction:column;gap:6px">'
+                    . '<img loading="lazy" alt="" src="' . $this->ImgUrl($x['th'], false, $srv) . '" onerror="this.parentNode.remove()" style="display:block;width:100%;height:calc(100cqh - 22px);object-fit:cover;border-radius:' . $f(.6, 1.1, 6, 12) . ';box-shadow:0 8px 20px rgba(0,0,0,.55);background:#ffffff10">'
+                    . '<div style="height:16px;line-height:16px;font-size:clamp(11px,1vw,14px);color:#c7d2db;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' . $esc($x['t']) . '</div></div>';
+            }
+            $sim = '<div class="pmn-sim" style="position:absolute;left:0;right:0;bottom:0;height:var(--sim);box-sizing:border-box;padding:' . $f(.9, 1.6, 8, 18) . ' ' . $pad . ' ' . $f(1, 1.8, 10, 22) . ';display:flex;flex-direction:column;gap:' . $f(.6, 1.1, 6, 12)
+                . ';background:linear-gradient(0deg,rgba(8,12,16,.94) 0%,rgba(8,12,16,.72) 100%);border-top:1px solid rgba(255,255,255,.08)">'
+                . '<div style="color:#e5a00d;font-weight:700;letter-spacing:.14em;font-size:' . $f(.95, 1.8, 10, 15) . '">' . $esc(mb_strtoupper($this->Translate($i['sub'] !== '' ? 'Similar series' : 'Similar movies'))) . '</div>'
+                . '<div class="pmn-sr" style="flex:1;min-height:0;container-type:size;display:flex;gap:' . $f(.9, 1.6, 8, 18) . ';overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 90%,transparent);mask-image:linear-gradient(90deg,#000 90%,transparent)">'
+                . $cards . '</div></div>';
+            $tall .= '<style>.pmn{--sim:clamp(130px,30vh,280px)}.pmn-sr::-webkit-scrollbar{display:none}'
+                . '@media (max-height:329px){.pmn{--sim:0px!important}.pmn-sim{display:none!important}}</style>';
+        }
         return $tall . '<div class="pmn" style="position:relative;height:100%;min-height:190px;box-sizing:border-box;border-radius:14px;overflow:hidden;font-family:Segoe UI,Arial,sans-serif;color:#eef3f8;' . $bg . '">'
-            . '<div class="pmn-f" style="position:absolute;inset:0;display:flex;gap:' . $f(2, 3.6, 14, 44) . ';align-items:stretch;padding:' . $f(1.8, 3.2, 12, 40) . ';box-sizing:border-box">' . $img
+            . '<div class="pmn-f" style="position:absolute;top:0;left:0;right:0;bottom:var(--sim,0px);display:flex;gap:' . $f(2, 3.6, 14, 44) . ';align-items:stretch;padding:' . $f(1.8, 3.2, 12, 40) . ';box-sizing:border-box">' . $img
             . '<div class="pmn-t" style="flex:1;min-width:0;display:flex;flex-direction:column;gap:' . $gap . '">'
             . '<div class="pmn-h" style="display:flex;flex-direction:column;gap:' . $gap . '">'
             . '<div class="pmn-c" style="display:flex;gap:8px;flex-wrap:wrap">' . $badges . '</div>'
@@ -3545,7 +3565,81 @@ class PlexMediathek extends IPSModuleStrict
             . '<div class="pmn-p" style="margin-top:auto"><div style="height:' . $f(.9, 1.6, 8, 16) . ';border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden"><div style="width:' . $pct . '%;height:100%;border-radius:99px;background:linear-gradient(90deg,#e5a00d,#f7c75a)"></div></div>'
             . '<div class="pmn-z" style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:' . $f(.6, 1.1, 5, 12) . ';font-size:' . $f(1.4, 2.5, 13, 24) . ';color:#c2ced9"><span>' . $this->Clock($pos) . ' / ' . $this->Clock($dur) . '</span>'
             . '<span style="color:#fff;font-weight:700;font-size:1.15em">' . $esc($end) . '</span></div></div>'
-            . '</div></div></div></div>';
+            . '</div></div></div>' . $sim . '</div>';
+    }
+
+    /**
+     * 2.7.2: similar titles of the library for the strip below „Now playing“ (Plex /similar, else /related; Jellyfin /Similar).
+     * Titles of PIN libraries are left out. Cached per title for 6 h, so the tile refresh does not ask the server every time.
+     * @return array<int,array{k:string,t:string,y:int,th:string}>
+     */
+    private function SimilarData(string $key, int $srv): array
+    {
+        if (!preg_match('/^[0-9a-f]{1,40}$/i', $key)) {
+            return [];
+        }
+        $id = $srv . '|' . $key . '|' . ($this->showLocked ? 1 : 0);
+        $c = json_decode($this->GetBuffer('Similar'), true);
+        if (is_array($c) && ($c['id'] ?? '') === $id && ($c['t'] ?? 0) > time() - ($c['l'] === [] ? 900 : 6 * 3600)) {
+            return $c['l'];
+        }
+        $this->UseServer($srv);
+        $l = [];
+        $seen = [$key => true];
+        try {
+            if ($this->JF()) {
+                $locks = array_filter($this->Sections(true), static fn($s) => $s['lock']);
+                $mc = $this->JfJson('/Items/' . $key . '/Similar?userId=' . $this->JfUser() . '&limit=24&fields=ProductionYear');
+                foreach ($mc['Items'] ?? [] as $it) {
+                    $k = (string)($it['Id'] ?? '');
+                    $tag = (string)($it['ImageTags']['Primary'] ?? '');
+                    if (!preg_match('/^[0-9a-f]{32}$/', $k) || !preg_match('/^[0-9a-f]+$/', $tag) || isset($seen[$k])) {
+                        continue;
+                    }
+                    if ($locks !== [] && !$this->showLocked && $this->Locked($this->JfLibrary($k))) {
+                        continue;
+                    }
+                    $seen[$k] = true;
+                    $l[] = ['k' => $k, 't' => (string)($it['Name'] ?? ''), 'y' => (int)($it['ProductionYear'] ?? 0), 'th' => 'jf/' . $k . '/Primary/' . $tag];
+                    if (count($l) >= 16) {
+                        break;
+                    }
+                }
+            } else {
+                $mc = $this->PlexJson('/library/metadata/' . $key . '/similar?count=24');
+                $sec = (string)($mc['librarySectionID'] ?? '');
+                $items = $mc['Metadata'] ?? [];
+                if ($items === []) {
+                    // newer servers: „More like this“ hubs
+                    $rel = $this->PlexJson('/library/metadata/' . $key . '/related?count=24');
+                    $sec = $sec !== '' ? $sec : (string)($rel['librarySectionID'] ?? '');
+                    foreach ($rel['Hub'] ?? [] as $hub) {
+                        foreach ($hub['Metadata'] ?? [] as $m) {
+                            $items[] = $m;
+                        }
+                    }
+                }
+                foreach ($items as $m) {
+                    $k = (string)($m['ratingKey'] ?? '');
+                    $th = (string)($m['thumb'] ?? '');
+                    if (!in_array($m['type'] ?? '', ['movie', 'show'], true) || !ctype_digit($k) || isset($seen[$k]) || !preg_match('#^/library/metadata/\d+/thumb/\d+$#', $th)) {
+                        continue;
+                    }
+                    if (!$this->showLocked && $this->Locked((string)($m['librarySectionID'] ?? $sec))) {
+                        continue;
+                    }
+                    $seen[$k] = true;
+                    $l[] = ['k' => $k, 't' => (string)($m['title'] ?? ''), 'y' => (int)($m['year'] ?? 0), 'th' => $th];
+                    if (count($l) >= 16) {
+                        break;
+                    }
+                }
+            }
+        } finally {
+            $this->UseServer(0);
+        }
+        $this->SetBuffer('Similar', (string)json_encode(['id' => $id, 't' => time(), 'l' => $l], JSON_UNESCAPED_UNICODE));
+        return $l;
     }
 
     // ------------------------------------------------------------------ History and kids' screen time (2.0)
@@ -4451,6 +4545,8 @@ class PlexMediathek extends IPSModuleStrict
             'art'     => $images ? $this->ImageData((string)($m['art'] ?? $m['grandparentArt'] ?? ''), true) : '',
             'th'      => (string)($episode ? ($m['grandparentThumb'] ?? $m['thumb'] ?? '') : ($m['thumb'] ?? '')),
             'ar'      => (string)($m['art'] ?? $m['grandparentArt'] ?? ''),
+            // 2.7.2: key for „similar titles“ (series for episodes)
+            'k'       => (string)($episode ? ($m['grandparentRatingKey'] ?? '') : ($m['ratingKey'] ?? '')),
         ];
     }
 
@@ -4523,6 +4619,8 @@ class PlexMediathek extends IPSModuleStrict
                 : (!empty($it['ImageTags']['Primary']) ? 'jf/' . ($it['Id'] ?? '') . '/Primary/' . $it['ImageTags']['Primary'] : '')) : '',
             'ar'      => $main ? (!empty($it['BackdropImageTags'][0]) ? 'jf/' . ($it['Id'] ?? '') . '/Backdrop/' . $it['BackdropImageTags'][0]
                 : (!empty($it['ParentBackdropImageTags'][0]) ? 'jf/' . ($it['ParentBackdropItemId'] ?? '') . '/Backdrop/' . $it['ParentBackdropImageTags'][0] : '')) : '',
+            // 2.7.2: key for „similar titles“ (series for episodes), only when Jellyfin is a media server of this instance
+            'k'       => $main ? (string)($episode ? ($it['SeriesId'] ?? '') : ($it['Id'] ?? '')) : '',
         ];
     }
 
