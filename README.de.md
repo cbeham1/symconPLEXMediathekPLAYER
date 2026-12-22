@@ -26,7 +26,7 @@ durchsuchen und einen Film oder eine Serienfolge mit einem Fingertipp **am Ferns
 * Fußleiste mit Status („TV wird eingeschaltet …“, „Läuft am TV: …“) und Pause / Play / Stopp
 * Cover werden lokal zwischengespeichert und jede Nacht ergänzt – die Kachel lädt sofort
 * Optional zusätzliche HTML-Box-Variable für das WebFront
-* Optional Kachel **„Jetzt läuft“** (HTML-Box-Variable): Cover, Szenenbild, Titel, Tonspur, Fortschritt und Endzeit, darunter eine Leiste **„Ähnliche Filme / Serien“** aus der eigenen Mediathek (antippen = abspielen)
+* Optional Kachel **„Jetzt läuft“** (HTML-Box-Variable): Cover, Szenenbild, Titel, Tonspur, Fortschritt und Endzeit, darunter eine Leiste **„Ähnliche Filme / Serien“** aus der eigenen Mediathek (antippen = Infofenster mit Abspielen); Zeitleiste zum Antippen/Ziehen (auch im Mediathek-Banner)
   des Titels auf dem gewählten Player; Titel aus PIN-Bibliotheken nur als Hinweis
 
 ## Voraussetzungen

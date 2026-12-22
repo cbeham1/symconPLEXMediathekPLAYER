@@ -143,6 +143,9 @@ body.bl.abcan .abc{display:grid}.abc b{display:block;font-size:12px;font-weight:
 .ban .m{color:#d0dbe4;font-size:clamp(14px,1.25vw,20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ban .pr{height:clamp(7px,.6vw,10px);background:#ffffff26;border-radius:6px;margin-top:clamp(6px,.8vw,12px);max-width:760px;overflow:hidden}.ban .pr i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:6px}
 .ban .zt{font-size:clamp(14px,1.2vw,19px);color:#d0dbe4}.ban .zt b{color:#fff}
+/* 2.7.3: time line – tap or drag to jump */
+.ban .pr{position:relative;overflow:visible;cursor:pointer;touch-action:none}.ban .pr::before{content:'';position:absolute;left:0;right:0;top:-14px;bottom:-14px}
+.ban .pr i{position:relative}.ban .pr i::after{content:'';position:absolute;right:-8px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:#fff;box-shadow:0 2px 8px #000a}
 .ban .kn{display:flex;gap:clamp(8px,1vw,14px);flex:none}.ban .kn span{width:clamp(52px,4.6vw,76px);height:clamp(52px,4.6vw,76px);border-radius:50%;background:#ffffff1f;border:1px solid #ffffff26;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff;backdrop-filter:blur(6px)}
 .ban .kn span.p{background:var(--acc);color:var(--onacc);border:0;box-shadow:0 6px 20px #0008}.ban .kn svg{width:clamp(18px,1.6vw,26px);height:clamp(18px,1.6vw,26px);fill:currentColor}
 .ban .kn span:active{transform:scale(.92)}
@@ -402,8 +405,8 @@ function folgen(f){var fl=document.getElementById('fl');if(!fl)return;if(!f.leng
  zeige(nx?nx.se:st[0])}
 function spiel(k,f){get('a=play&k='+k+'&f='+f,function(r){if(r&&r.locked){TOK='';kopf();pin(function(){spiel(k,f)});return}zu();status()})}
 function cmd(c){get('a=cmd&c='+c,function(r){if(r&&!r.ok)document.getElementById('st').textContent=T('Command not received (Plex app open?)');setTimeout(status,900)})}
-var NP=null,NPT=0,BAN=CFG.hs==1;
-function banner(){var b=document.getElementById('ban'),war=document.body.classList.contains('banan');
+var NP=null,NPT=0,BAN=CFG.hs==1,ZIEH=null;
+function banner(){if(ZIEH!==null)return;var b=document.getElementById('ban'),war=document.body.classList.contains('banan');
  if(!BAN||!NP){b.style.display='none';document.body.classList.remove('banan');if(war)nachBanner();return}
  if(NP.locked){b.style.backgroundImage='';b.innerHTML='<div class="bi"><div class="bt"><small>'+e(T('Playing on %s').replace('%s',CFG.tv))+'</small><h3>🔒 '+e(NP.t)+'</h3></div>'+knoepfe()+'</div>'}
  else{if(b.getAttribute('data-ar')!==NP.ar){b.setAttribute('data-ar',NP.ar||'');b.style.backgroundImage=NP.ar?'url("'+bild(NP.ar)+'&g=1")':''}
@@ -413,10 +416,20 @@ function banner(){var b=document.getElementById('ban'),war=document.body.classLi
 function knoepfe(){var p=NP&&NP.state=='paused';return '<div class="kn"><span onclick="cmd(\''+(p?'play':'pause')+'\')" class="p">'+(p?'<svg viewBox="0 0 16 16"><path d="M4 2.2v11.6a.8.8 0 0 0 1.2.7l9.3-5.8a.8.8 0 0 0 0-1.4L5.2 1.5A.8.8 0 0 0 4 2.2z"/></svg>':'<svg viewBox="0 0 16 16"><rect x="3" y="2" width="3.6" height="12" rx="1"/><rect x="9.4" y="2" width="3.6" height="12" rx="1"/></svg>')+'</span>'
  +'<span onclick="cmd(\'stop\')"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/></svg></span></div>'}
 function uhr(s){s=Math.max(0,Math.round(s));var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+('0'+m).slice(-2):m)+':'+('0'+x).slice(-2)}
-function fortschritt(){if(!NP||NP.locked||!NP.dur)return;var pos=NP.pos+(NP.state=='playing'?(Date.now()-NPT)/1000:0),i=document.getElementById('bpi'),z=document.getElementById('bzt');if(!i)return;
+function fortschritt(){if(!NP||NP.locked||!NP.dur||ZIEH!==null)return;var pos=NP.pos+(NP.state=='playing'?(Date.now()-NPT)/1000:0),i=document.getElementById('bpi'),z=document.getElementById('bzt');if(!i)return;
  i.style.width=Math.min(100,pos/NP.dur*100)+'%';var ende=new Date(Date.now()+(NP.dur-pos)*1000);
  z.innerHTML=uhr(pos)+' / '+uhr(NP.dur)+(NP.state=='playing'?' &nbsp;·&nbsp; <b>'+e(T('Ends at %s').replace('%s',('0'+ende.getHours()).slice(-2)+':'+('0'+ende.getMinutes()).slice(-2)))+'</b>':' &nbsp;·&nbsp; <b>'+e(T('%s left').replace('%s',zeit((NP.dur-pos)*1000)))+'</b>')}
 setInterval(fortschritt,1000);
+/* 2.7.3: time line of the banner – tap or drag jumps in the title */
+document.getElementById('ban').addEventListener('pointerdown',function(ev){var p=ev.target.closest('.pr');if(!p||!NP||NP.locked||!NP.dur)return;ev.preventDefault();
+ var r=p.getBoundingClientRect(),d=NP.dur;function at(x){return Math.max(0,Math.min(1,(x.clientX-r.left)/r.width))}
+ function zeig(v){ZIEH=v;var i=document.getElementById('bpi'),z=document.getElementById('bzt');if(i)i.style.width=v*100+'%';if(z)z.innerHTML='<b>'+uhr(v*d)+'</b> / '+uhr(d)}
+ function ende(){p.onpointermove=p.onpointerup=p.onpointercancel=null}
+ zeig(at(ev));try{p.setPointerCapture(ev.pointerId)}catch(x){}
+ p.onpointermove=function(x){if(ZIEH!==null)zeig(at(x))};
+ p.onpointercancel=function(){ende();ZIEH=null;fortschritt()};
+ p.onpointerup=function(x){var s=Math.round(at(x)*d);ende();ZIEH=null;NP.pos=s;NPT=Date.now();fortschritt();
+  get('a=seek&p='+s,function(o){if(!o||!o.ok)document.getElementById('st').textContent=T('Command not received (Plex app open?)');setTimeout(status,1500)})}});
 function nachBanner(){if(blatt()&&LISTE.length){var first=PG*PER;malen();if(PER){PG=Math.floor(first/PER);malen()}}}
 function status(){clearTimeout(lauf);get('a=status',function(s){if(!s){lauf=setTimeout(status,15000);return}var t=document.getElementById('st');
  t.textContent=s.text||(s.tv===true?T('TV on'):s.tv===false?T('TV off'):T('Ready'));t.parentNode.title=t.textContent;

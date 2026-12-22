@@ -811,6 +811,24 @@ class PlexMediathek extends IPSModuleStrict
         return $c === 200;
     }
 
+    /** 2.7.3: jumps to a position (seconds) of the title playing on the selected player. */
+    public function Seek(int $Seconds): bool
+    {
+        if ($Seconds < 0) {
+            return false;
+        }
+        if ($this->JF()) {
+            $s = $this->JfSession();
+            if ($s === null) {
+                return false;
+            }
+            [$c] = $this->JfReq('/Sessions/' . rawurlencode((string)$s['Id']) . '/Playing/Seek?SeekPositionTicks=' . ($Seconds * 10000000), 'POST');
+            return $c >= 200 && $c < 300;
+        }
+        [$c] = $this->Plex('/player/playback/seekTo?type=video&offset=' . ($Seconds * 1000) . '&commandID=' . time(), 'GET', true);
+        return $c === 200;
+    }
+
     /**
      * Announcement interface v1 for announcement modules (e.g. "Infodurchsagen"):
      * {"version":1,"source":…,"items":[{"topic","text","severity","reason"}]}.
@@ -1014,6 +1032,10 @@ class PlexMediathek extends IPSModuleStrict
                         'genre' => array_slice((array)($m['Genres'] ?? []), 0, 4), 'director' => $people('Director', 2), 'cast' => $people('Actor', 6),
                         'tagline' => (string)($m['Taglines'][0] ?? ''), 'res' => $h >= 2000 ? '4k' : ($h > 0 ? (string)$h : ''),
                         'audio' => (string)($audio['Codec'] ?? ''), 'ch' => (int)($audio['Channels'] ?? 0),
+                        // 2.7.3: base data for the info window of the tile „Now playing“
+                        't' => (string)($m['Name'] ?? ''), 'y' => (int)($m['ProductionYear'] ?? 0), 's' => (string)($m['Overview'] ?? ''),
+                        'd' => (int)round(($m['RunTimeTicks'] ?? 0) / 600000000), 'fsk' => (string)($m['OfficialRating'] ?? ''),
+                        'o' => (int)(($m['UserData']['PlaybackPositionTicks'] ?? 0) / 10000), 'typ' => ($m['Type'] ?? '') === 'Series' ? 'show' : 'movie',
                     ], JSON_UNESCAPED_UNICODE);
                     return;
                 }
@@ -1029,6 +1051,10 @@ class PlexMediathek extends IPSModuleStrict
                     'genre' => $tags('Genre', 4), 'director' => $tags('Director', 2), 'cast' => $tags('Role', 6),
                     'tagline' => (string)($m['tagline'] ?? ''), 'res' => (string)($media['videoResolution'] ?? ''),
                     'audio' => (string)($media['audioCodec'] ?? ''), 'ch' => (int)($media['audioChannels'] ?? 0),
+                    // 2.7.3: base data for the info window of the tile „Now playing“
+                    't' => (string)($m['title'] ?? ''), 'y' => (int)($m['year'] ?? 0), 's' => (string)($m['summary'] ?? ''),
+                    'd' => (int)round(($m['duration'] ?? 0) / 60000), 'fsk' => (string)($m['contentRating'] ?? ''),
+                    'o' => (int)($m['viewOffset'] ?? 0), 'typ' => ($m['type'] ?? '') === 'show' ? 'show' : 'movie',
                 ], JSON_UNESCAPED_UNICODE);
                 return;
             case 'play':
@@ -1050,6 +1076,9 @@ class PlexMediathek extends IPSModuleStrict
                 return;
             case 'cmd':
                 echo json_encode(['ok' => $this->Command((string)($_GET['c'] ?? ''))]);
+                return;
+            case 'seek':
+                echo json_encode(['ok' => $this->Seek((int)($_GET['p'] ?? -1))]);
                 return;
             case 'key':
                 echo json_encode(['ok' => $this->RemoteKey((string)($_GET['k'] ?? ''))]);
@@ -3530,6 +3559,8 @@ class PlexMediathek extends IPSModuleStrict
             . '.pmn-z{font-size:clamp(15px,2.8vw,26px)!important}'
             . '.pmn-p>div:first-child{height:clamp(8px,1.5vw,14px)!important}'
             . '}</style>';
+        // 2.7.3: gear/hook mode – the tile page has scripts (info window, seeking on the time line)
+        $hook = $this->ReadPropertyBoolean('NowPlayingSwitch');
         // 2.7.2: strip „similar movies / series“ across the full width at the bottom (hidden on low tiles)
         $sim = '';
         $simList = $this->SimilarData((string)($i['k'] ?? ''), $srv);
@@ -3538,8 +3569,10 @@ class PlexMediathek extends IPSModuleStrict
             $cards = '';
             foreach ($simList as $x) {
                 $label = $x['t'] . ($x['y'] > 0 ? ' (' . $x['y'] . ')' : '');
-                $cards .= '<div' . ($srv === 0 ? $this->PlayAttr($x['k']) : '') . ' title="' . $esc($label) . '" style="flex:none;width:calc((100cqh - 22px) * .6667);display:flex;flex-direction:column;gap:6px">'
-                    . '<img loading="lazy" alt="" src="' . $this->ImgUrl($x['th'], false, $srv) . '" onerror="this.parentNode.remove()" style="display:block;width:100%;height:calc(100cqh - 22px);object-fit:cover;border-radius:' . $f(.6, 1.1, 6, 12) . ';box-shadow:0 8px 20px rgba(0,0,0,.55);background:#ffffff10">'
+                // 2.7.3: tap opens an info window first (play from there), only in the gear/hook mode
+                $src = $this->ImgUrl($x['th'], false, $srv);
+                $cards .= '<div' . ($srv === 0 && $hook ? ' data-info="' . $esc($x['k']) . '" data-th="' . $src . '"' : '') . ' title="' . $esc($label) . '" style="flex:none;width:calc((100cqh - 22px) * .6667);display:flex;flex-direction:column;gap:6px">'
+                    . '<img loading="lazy" alt="" src="' . $src . '" onerror="this.parentNode.remove()" style="display:block;width:100%;height:calc(100cqh - 22px);object-fit:cover;border-radius:' . $f(.6, 1.1, 6, 12) . ';box-shadow:0 8px 20px rgba(0,0,0,.55);background:#ffffff10">'
                     . '<div style="height:16px;line-height:16px;font-size:clamp(11px,1vw,14px);color:#c7d2db;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' . $esc($x['t']) . '</div></div>';
             }
             $sim = '<div class="pmn-sim" style="position:absolute;left:0;right:0;bottom:0;height:var(--sim);box-sizing:border-box;padding:' . $f(.9, 1.6, 8, 18) . ' ' . $pad . ' ' . $f(1, 1.8, 10, 22) . ';display:flex;flex-direction:column;gap:' . $f(.6, 1.1, 6, 12)
@@ -3562,8 +3595,9 @@ class PlexMediathek extends IPSModuleStrict
             . '</div>'
             . '<div class="pmn-r" style="flex:1;min-height:0;display:flex;flex-direction:column;gap:' . $gap . '">'
             . ($summary !== '' ? '<div class="pmn-s" style="font-size:' . $f(1.3, 2.4, 13, 21) . ';line-height:1.5;color:#c3ced8;flex:0 1 auto;min-height:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical">' . $esc($summary) . '</div>' : '')
-            . '<div class="pmn-p" style="margin-top:auto"><div style="height:' . $f(.9, 1.6, 8, 16) . ';border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden"><div style="width:' . $pct . '%;height:100%;border-radius:99px;background:linear-gradient(90deg,#e5a00d,#f7c75a)"></div></div>'
-            . '<div class="pmn-z" style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:' . $f(.6, 1.1, 5, 12) . ';font-size:' . $f(1.4, 2.5, 13, 24) . ';color:#c2ced9"><span>' . $this->Clock($pos) . ' / ' . $this->Clock($dur) . '</span>'
+            // 2.7.3: time line – tap or drag to jump (gear/hook mode, main server)
+            . '<div class="pmn-p" style="margin-top:auto"><div' . ($hook && $srv === 0 && $dur > 0 ? ' class="pmn-bar" data-dur="' . $dur . '"' : '') . ' style="height:' . $f(.9, 1.6, 8, 16) . ';border-radius:99px;background:rgba(255,255,255,.16)"><div style="width:' . $pct . '%;height:100%;border-radius:99px;background:linear-gradient(90deg,#e5a00d,#f7c75a)"></div></div>'
+            . '<div class="pmn-z" style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:' . $f(.6, 1.1, 5, 12) . ';font-size:' . $f(1.4, 2.5, 13, 24) . ';color:#c2ced9"><span class="pmn-ck">' . $this->Clock($pos) . ' / ' . $this->Clock($dur) . '</span>'
             . '<span style="color:#fff;font-weight:700;font-size:1.15em">' . $esc($end) . '</span></div></div>'
             . '</div></div></div>' . $sim . '</div>';
     }
@@ -4265,7 +4299,11 @@ class PlexMediathek extends IPSModuleStrict
         $cfg = json_encode(['hook' => $this->HookPath(), 'def' => $this->ReadPropertyInteger('IdleStyle'),
             'iv' => max(5, $this->ReadPropertyInteger('NowPlayingInterval')), 'names' => array_map(fn($n) => preg_replace('/\s*\(.*$/', '', $this->Translate($n)), $names),
             'title' => $this->Translate('Picture when nothing plays'), 'start' => '▶ ' . $this->Translate('Starting on the TV …'),
-            'locked' => '🔒 ' . $this->Translate('Protected – please open it in the library'), 'fail' => $this->Translate('Could not be started')], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
+            'locked' => '🔒 ' . $this->Translate('Protected – please open it in the library'), 'fail' => $this->Translate('Could not be started'),
+            // 2.7.3: info window of „similar“ titles, seeking on the time line
+            'playtv' => $this->Translate('Play on TV'), 'resume' => $this->Translate('Resume'), 'fromstart' => $this->Translate('From the start'),
+            'close' => $this->Translate('Close'), 'dir' => $this->Translate('Director'), 'cast' => $this->Translate('Starring'),
+            'seek' => $this->Translate('Jumping to %s'), 'nocmd' => $this->Translate('Command not received (Plex app open?)')], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
         return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'
             . 'html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:Segoe UI,Arial,sans-serif}#np{height:100%}'
             . '#zr{position:absolute;top:10px;right:10px;z-index:20;width:36px;height:36px;border-radius:50%;background:#0008;border:1px solid #ffffff22;color:#cfdbe6;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55;transition:opacity .2s}'
@@ -4274,14 +4312,28 @@ class PlexMediathek extends IPSModuleStrict
             . '#wahl.an{display:block}#wahl small{display:block;padding:6px 12px;color:#8fa3b5;font-size:12px}#wahl b{display:block;padding:11px 16px;border-radius:9px;font-weight:500;font-size:15px;cursor:pointer;white-space:nowrap}'
             . '#wahl b:hover{background:#243140}#wahl b.an{background:#e5a00d;color:#17110a}'
             . '[data-play]{cursor:pointer;transition:transform .15s,filter .15s}[data-play]:hover{transform:translateY(-3px);filter:brightness(1.12)}[data-play]:active{transform:scale(.97)}'
-            . '#toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;background:#000d;color:#fff;padding:9px 18px;border-radius:20px;font-size:15px;opacity:0;transition:opacity .3s;pointer-events:none}#toast.an{opacity:1}</style></head><body>'
-            . '<div id="np"></div><div id="toast"></div><div id="zr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div><div id="wahl"></div>'
+            . '#toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;background:#000d;color:#fff;padding:9px 18px;border-radius:20px;font-size:15px;opacity:0;transition:opacity .3s;pointer-events:none}#toast.an{opacity:1}'
+            // 2.7.3: time line to tap/drag, info window of the „similar“ titles
+            . '.pmn-bar{position:relative;cursor:pointer;touch-action:none}.pmn-bar::before{content:"";position:absolute;left:0;right:0;top:-16px;bottom:-16px}'
+            . '.pmn-bar>div{position:relative}.pmn-bar>div::after{content:"";position:absolute;right:-9px;top:50%;width:18px;height:18px;margin-top:-9px;border-radius:50%;background:#fff;box-shadow:0 2px 8px #000a}'
+            . '[data-info]{cursor:pointer;transition:transform .15s,filter .15s}[data-info]:hover{transform:translateY(-3px);filter:brightness(1.12)}'
+            . '#inf{position:absolute;inset:0;z-index:25;display:none;align-items:center;justify-content:center;padding:clamp(10px,3vh,32px);box-sizing:border-box;background:#05080bcc;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#eef3f8}#inf.an{display:flex}'
+            . '#inf .ib{display:flex;gap:clamp(14px,2.4vw,30px);max-width:980px;width:100%;max-height:100%;box-sizing:border-box;background:#141c24;border:1px solid #2c3a47;border-radius:18px;padding:clamp(14px,2.4vw,28px);box-shadow:0 20px 60px #000c}'
+            . '#inf img{height:min(56vh,360px);aspect-ratio:2/3;object-fit:cover;border-radius:12px;flex:none;box-shadow:0 12px 30px #000a;background:#1d2731}'
+            . '#inf .it{min-width:0;display:flex;flex-direction:column;gap:clamp(6px,1.2vh,12px);overflow:hidden}#inf h2{margin:0;font-size:clamp(20px,3vw,38px);line-height:1.1}'
+            . '#inf em{color:#e5a00d;font-size:clamp(13px,1.3vw,17px)}#inf p{margin:0}#inf .im{color:#c2ced9;font-size:clamp(13px,1.4vw,18px)}'
+            . '#inf .iy{color:#c3ced8;font-size:clamp(13px,1.35vw,17px);line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical}'
+            . '#inf .ic{color:#c3ced8;font-size:clamp(12px,1.2vw,15px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#inf .ic span{color:#8fa3b5;margin-right:6px}'
+            . '#inf .ik{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto;padding-top:6px}#inf .ik b{padding:clamp(10px,1.4vh,14px) clamp(16px,1.8vw,24px);border-radius:12px;font-size:clamp(14px,1.4vw,18px);cursor:pointer;background:#ffffff1a;border:1px solid #ffffff26;white-space:nowrap}'
+            . '#inf .ik b.ip{background:#e5a00d;border-color:#e5a00d;color:#17110a}#inf .ik b:active{transform:scale(.96)}'
+            . '@media (max-width:520px){#inf img{display:none}}</style></head><body>'
+            . '<div id="np"></div><div id="inf"></div><div id="toast"></div><div id="zr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div><div id="wahl"></div>'
             . '<script>var NC=' . $cfg . ';'
             . 'function lsg(k){try{return localStorage.getItem(k)}catch(x){var m=(window.name||"").match(new RegExp("(?:^|;)"+k+"=([^;]*)"));return m?decodeURIComponent(m[1]):null}}'
             . 'function lss(k,v){try{localStorage.setItem(k,v)}catch(x){window.name=(window.name||"").replace(new RegExp("(?:^|;)"+k+"=[^;]*"),"")+";"+k+"="+encodeURIComponent(v)}}'
-            . 'var ST=lsg("plexmt_idle");ST=ST===null||ST===""?NC.def:+ST;var last="",tm=null;'
+            . 'var ST=lsg("plexmt_idle");ST=ST===null||ST===""?NC.def:+ST;var last="",tm=null,DR=null;'
             . 'function load(){clearTimeout(tm);var r=new XMLHttpRequest();r.open("GET",NC.hook+"?a=nowhtml&st="+ST+"&ts="+Date.now(),true);r.timeout=20000;'
-            . 'r.onload=function(){if(r.status==200&&r.responseText&&r.responseText!==last){last=r.responseText;document.getElementById("np").innerHTML=last}tm=setTimeout(load,NC.iv*1000)};'
+            . 'r.onload=function(){if(DR===null&&r.status==200&&r.responseText&&r.responseText!==last){last=r.responseText;document.getElementById("np").innerHTML=last}tm=setTimeout(load,NC.iv*1000)};'
             . 'r.onerror=r.ontimeout=function(){tm=setTimeout(load,NC.iv*1000)};r.send()}'
             . 'function menu(){var w=document.getElementById("wahl");w.innerHTML="<small>"+NC.title+"</small>"+NC.names.map(function(n,i){return "<b data-s=\""+i+"\" class=\""+(i==ST?"an":"")+"\">"+n+"</b>"}).join("")}'
             . 'document.getElementById("zr").onclick=function(e){e.stopPropagation();menu();document.getElementById("wahl").classList.toggle("an")};'
@@ -4291,6 +4343,40 @@ class PlexMediathek extends IPSModuleStrict
             . 'document.getElementById("np").addEventListener("click",function(e){var b=e.target.closest("[data-play]");if(!b)return;toast(NC.start);'
             . 'var r=new XMLHttpRequest();r.open("GET",NC.hook+"?a=play&k="+encodeURIComponent(b.getAttribute("data-play"))+"&f="+b.getAttribute("data-f")+"&ts="+Date.now(),true);'
             . 'r.onload=function(){try{var j=JSON.parse(r.responseText);if(!j.ok)toast(j.locked?NC.locked:NC.fail)}catch(x){toast(NC.fail)}setTimeout(load,4000)};r.onerror=function(){toast(NC.fail)};r.send()});'
+            // 2.7.3: time line – tap or drag jumps in the title
+            . 'function clk(s){s=Math.max(0,Math.round(s));var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+":"+("0"+m).slice(-2):m)+":"+("0"+x).slice(-2)}'
+            . 'function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]})}'
+            . 'document.getElementById("np").addEventListener("pointerdown",function(e){var b=e.target.closest(".pmn-bar");if(!b)return;e.preventDefault();'
+            . 'var r=b.getBoundingClientRect(),d=+b.getAttribute("data-dur"),f=b.firstElementChild,ck=document.querySelector(".pmn-ck");'
+            . 'function at(ev){return Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width))}'
+            . 'function show(p){DR=p;if(f)f.style.width=(p*100)+"%";if(ck)ck.innerHTML="<b style=\"color:#fff\">"+clk(p*d)+"</b> / "+clk(d)}'
+            . 'function end(){b.onpointermove=b.onpointerup=b.onpointercancel=null}'
+            . 'show(at(e));try{b.setPointerCapture(e.pointerId)}catch(x){}'
+            . 'b.onpointermove=function(ev){if(DR!==null)show(at(ev))};'
+            . 'b.onpointercancel=function(){end();DR=null;last="";load()};'
+            . 'b.onpointerup=function(ev){var s=Math.round(at(ev)*d);end();toast(NC.seek.replace("%s",clk(s)));'
+            . 'var q=new XMLHttpRequest();q.open("GET",NC.hook+"?a=seek&p="+s+"&ts="+Date.now(),true);q.timeout=15000;'
+            . 'q.onload=function(){var ok=false;try{ok=JSON.parse(q.responseText).ok}catch(x){}if(!ok)toast(NC.nocmd);setTimeout(function(){DR=null;last="";load()},1500)};'
+            . 'q.onerror=q.ontimeout=function(){toast(NC.nocmd);DR=null;last="";load()};q.send()}});'
+            // 2.7.3: „similar“ titles – info window first, play from there
+            . 'var INF=document.getElementById("inf");'
+            . 'document.getElementById("np").addEventListener("click",function(e){var c=e.target.closest("[data-info]");if(!c)return;e.stopPropagation();info(c.getAttribute("data-info"),c.getAttribute("data-th")||"",c.getAttribute("title")||"")});'
+            . 'function info(k,th,t){INF.innerHTML="<div class=\"ib\">"+(th?"<img src=\""+th+"\" alt=\"\">":"")+"<div class=\"it\"><h2>"+esc(t)+"</h2><p class=\"im\">…</p>"'
+            . '+"<div class=\"ik\"><b data-x=\"1\">"+esc(NC.close)+"</b></div></div></div>";INF.classList.add("an");'
+            . 'var q=new XMLHttpRequest();q.open("GET",NC.hook+"?a=info&k="+encodeURIComponent(k)+"&ts="+Date.now(),true);q.timeout=20000;'
+            . 'q.onload=function(){var i={};try{i=JSON.parse(q.responseText)||{}}catch(x){}var box=INF.querySelector(".it");if(!INF.classList.contains("an")||!box)return;'
+            . 'if(!i.t){box.querySelector(".im").textContent=NC.locked;return}'
+            . 'var meta=[i.y||"",i.d?i.d+" min":"",i.fsk||"",(i.genre||[]).join(", ")].filter(Boolean).join("  ·  ");'
+            . 'var kn=i.o>0?"<b class=\"ip\" data-k=\""+esc(k)+"\" data-f=\"1\">▶ "+esc(NC.resume)+"</b><b data-k=\""+esc(k)+"\" data-f=\"0\">↺ "+esc(NC.fromstart)+"</b>"'
+            . ':"<b class=\"ip\" data-k=\""+esc(k)+"\" data-f=\"0\">▶ "+esc(NC.playtv)+"</b>";'
+            . 'box.innerHTML="<h2>"+esc(i.t)+"</h2>"+(i.tagline?"<em>"+esc(i.tagline)+"</em>":"")+(meta?"<p class=\"im\">"+esc(meta)+"</p>":"")+(i.s?"<p class=\"iy\">"+esc(i.s)+"</p>":"")'
+            . '+((i.director||[]).length?"<p class=\"ic\"><span>"+esc(NC.dir)+"</span>"+esc(i.director.join(", "))+"</p>":"")'
+            . '+((i.cast||[]).length?"<p class=\"ic\"><span>"+esc(NC.cast)+"</span>"+esc(i.cast.slice(0,4).join(", "))+"</p>":"")'
+            . '+"<div class=\"ik\">"+kn+"<b data-x=\"1\">"+esc(NC.close)+"</b></div>"};'
+            . 'q.onerror=q.ontimeout=function(){var m=INF.querySelector(".im");if(m)m.textContent=NC.fail};q.send()}'
+            . 'INF.addEventListener("click",function(e){var b=e.target.closest("[data-k],[data-x]");if(e.target===INF||(b&&b.hasAttribute("data-x"))){INF.classList.remove("an");return}if(!b)return;'
+            . 'INF.classList.remove("an");toast(NC.start);var q=new XMLHttpRequest();q.open("GET",NC.hook+"?a=play&k="+encodeURIComponent(b.getAttribute("data-k"))+"&f="+b.getAttribute("data-f")+"&ts="+Date.now(),true);'
+            . 'q.onload=function(){try{var j=JSON.parse(q.responseText);if(!j.ok)toast(j.locked?NC.locked:NC.fail)}catch(x){toast(NC.fail)}setTimeout(load,4000)};q.onerror=function(){toast(NC.fail)};q.send()});'
             . 'load();</script></body></html>';
     }
 
