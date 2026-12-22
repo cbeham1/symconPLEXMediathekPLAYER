@@ -92,6 +92,7 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterPropertyInteger('WaitTime', 45);
         $this->RegisterPropertyBoolean('TVVariables', false);         // built-in control: variables TV on / TV app / message to TV
         $this->RegisterPropertyInteger('TVInterval', 30);
+        $this->RegisterPropertyString('SonosHost', '');               // 2.8: Sonos soundbar of the TV, switched to its TV input on play
         $this->RegisterAttributeString('LGAppTitles', '{}');
         // Libraries
         $this->RegisterPropertyString('Libraries', '[]');
@@ -702,6 +703,7 @@ class PlexMediathek extends IPSModuleStrict
                 return false;
             }
             $this->State(sprintf($this->Translate('Starting on TV: %s'), $name), true);
+            $this->SonosTV();
             $url = parse_url($this->P('ServerURL'));
             $last = '';
             for ($try = 1; $try <= 15; $try++) {
@@ -753,6 +755,7 @@ class PlexMediathek extends IPSModuleStrict
             $this->SwitchOn($name);
         }
         $this->State(sprintf($this->Translate('Starting on TV: %s'), $name), true);
+        $this->SonosTV();
         $last = '';
         $fresh = false;   // session appeared only during this call: the app is still loading and drops early commands
         for ($try = 1; $try <= 15; $try++) {
@@ -798,6 +801,9 @@ class PlexMediathek extends IPSModuleStrict
     {
         if (!in_array($Command, self::COMMANDS, true)) {
             return false;
+        }
+        if ($Command === 'play') {
+            $this->SonosTV();
         }
         if ($this->JF()) {
             $s = $this->JfSession();
@@ -2069,6 +2075,58 @@ class PlexMediathek extends IPSModuleStrict
         return $c >= 200 && $c < 300;
     }
 
+    // ------------------------------------------------------------------ Sonos (2.8)
+
+    /** Switches the Sonos soundbar of the TV back to its TV input (e.g. after radio), if configured and not already on TV. */
+    private function SonosTV(): bool
+    {
+        $host = trim($this->ReadPropertyString('SonosHost'));
+        if ($host === '') {
+            return false;
+        }
+        $media = $this->SonosSoap($host, 'GetMediaInfo');
+        if ($media === null) {
+            $this->SendDebug('Sonos', "$host not reachable", 0);
+            return false;
+        }
+        $uri = html_entity_decode(preg_match('#<CurrentURI>([^<]*)#', $media, $m) ? $m[1] : '');
+        if (strpos($uri, 'x-sonos-htastream:') === 0) {
+            $this->SendDebug('Sonos', 'already on TV', 0);
+            return true;
+        }
+        $cache = explode('|', $this->GetBuffer('SonosRincon'));
+        $rincon = ($cache[0] ?? '') === $host ? ($cache[1] ?? '') : '';
+        if ($rincon === '') {
+            [$c, $b] = $this->Http('GET', 'http://' . $host . ':1400/xml/device_description.xml', '', [], 3);
+            $rincon = ($c === 200 && preg_match('#<UDN>uuid:(RINCON_[0-9A-Fa-f]+)#', $b, $m)) ? $m[1] : '';
+            if ($rincon === '') {
+                $this->SendDebug('Sonos', 'RINCON id not found', 0);
+                return false;
+            }
+            $this->SetBuffer('SonosRincon', $host . '|' . $rincon);
+        }
+        if (strpos($uri, 'x-rincon:') === 0) {
+            // member of another group (e.g. radio in several rooms): leave it first
+            $this->SonosSoap($host, 'BecomeCoordinatorOfStandaloneGroup');
+        }
+        $tv = 'x-sonos-htastream:' . $rincon . ':spdif';
+        $ok = $this->SonosSoap($host, 'SetAVTransportURI', '<CurrentURI>' . htmlspecialchars($tv) . '</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>') !== null
+            && $this->SonosSoap($host, 'Play', '<Speed>1</Speed>') !== null;
+        $this->SendDebug('Sonos', 'TV input ' . ($ok ? 'ok' : 'failed') . " (was: $uri)", 0);
+        return $ok;
+    }
+
+    /** AVTransport call on a Sonos player; null = error. */
+    private function SonosSoap(string $host, string $action, string $args = ''): ?string
+    {
+        $ns = 'urn:schemas-upnp-org:service:AVTransport:1';
+        $body = '<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
+            . '<s:Body><u:' . $action . ' xmlns:u="' . $ns . '"><InstanceID>0</InstanceID>' . $args . '</u:' . $action . '></s:Body></s:Envelope>';
+        [$c, $b] = $this->Http('POST', 'http://' . $host . ':1400/MediaRenderer/AVTransport/Control', $body,
+            ['Content-Type: text/xml; charset="utf-8"', 'SOAPACTION: "' . $ns . '#' . $action . '"'], 4);
+        return $c === 200 ? $b : null;
+    }
+
     // ------------------------------------------------------------------ Remote control (2.2)
 
     private const REMOTE_KEYS = ['power', 'up', 'down', 'left', 'right', 'ok', 'back', 'home', 'menu', 'info', 'volup', 'voldown', 'mute',
@@ -2085,6 +2143,8 @@ class PlexMediathek extends IPSModuleStrict
             $now = $this->NowBanner();
             if (($now['state'] ?? '') === 'playing') {
                 $Key = 'pause';
+            } else {
+                $this->SonosTV();
             }
         }
         $mode = $this->ReadPropertyInteger('PowerMode');

@@ -295,6 +295,15 @@
                 {
                     "type": "Label",
                     "caption": "With LG webOS the power variable of the device is found automatically."
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "SonosHost",
+                    "caption": "Sonos soundbar of the TV (IP address, optional)"
+                },
+                {
+                    "type": "Label",
+                    "caption": "When a title starts or playback continues, the Sonos soundbar is switched back to the TV input (e.g. after radio)."
                 }
             ]
         },

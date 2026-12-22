@@ -221,6 +221,13 @@ Bei eingebauter TV-Steuerung (LG, Samsung, Sony, Roku, Fire TV / Android TV) leg
 - **TV-App** – App im Vordergrund mit Namen (Netflix, Live TV, HDMI 1 …; LG: App-Namen nach „Mit TV koppeln“), leer bei Startbildschirm oder TV aus.
 - **Meldung an TV** (nur LG) – geschriebener Text erscheint als Einblendung am Fernseher; ebenso `PLEXMT_ShowMessage(ID, 'Text')`.
 
+## Sonos-Soundbar am TV (ab 2.8)
+
+Läuft der TV-Ton über eine Sonos-Soundbar (Arc, Beam, Ray, Playbar …), unter „Fernseher einschalten“ bei **„Sonos-Soundbar des TV“**
+deren IP-Adresse eintragen. Wurde zwischendurch Radio oder Musik auf dieser Sonos abgespielt, schaltet das Modul sie beim Start
+eines Titels und beim Fortsetzen (Play nach Pause, in der Mediathek wie auf der Fernbedienungs-Kachel) wieder auf den TV-Eingang.
+Ist die Soundbar Mitglied einer Sonos-Gruppe, verlässt sie die Gruppe zuerst. Läuft sie schon auf TV, passiert nichts.
+
 ## Infodurchsagen und Meldungszentrale
 
 - **Infodurchsagen:** Die Instanz hat die Durchsage-Schnittstelle `PLEXMT_GetAnnouncement` und wird unter

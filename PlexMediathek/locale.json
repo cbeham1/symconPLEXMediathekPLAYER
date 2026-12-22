@@ -61,6 +61,8 @@
             "Loading episodes …": "Lade Folgen …",
             "Command not received (Plex app open?)": "Befehl nicht angekommen (Plex am TV offen?)",
             "TV on": "TV ein",
+            "Sonos soundbar of the TV (IP address, optional)": "Sonos-Soundbar des TV (IP-Adresse, optional)",
+            "When a title starts or playback continues, the Sonos soundbar is switched back to the TV input (e.g. after radio).": "Beim Start eines Titels und bei Fortsetzen (Pause › Play) wird die Sonos-Soundbar wieder auf den TV-Eingang geschaltet (z. B. nach Radio).",
             "TV off": "TV aus",
             "Ready": "Bereit",
             "Lock again": "Wieder sperren",
