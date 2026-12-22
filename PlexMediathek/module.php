@@ -1250,7 +1250,7 @@ class PlexMediathek extends IPSModuleStrict
         return $this->Key($this->P('JellyfinUser'));
     }
 
-    private const JF_FIELDS = 'Overview,OriginalTitle,DateCreated,RecursiveItemCount,ChildCount,OfficialRating,ProductionYear,ParentId';
+    private const JF_FIELDS = 'Overview,OriginalTitle,DateCreated,RecursiveItemCount,ChildCount,OfficialRating,ProductionYear,ParentId,Genres';
 
     /** Jellyfin item → list entry (same format as Plex entries). */
     private function JfEntry(array $m): array
@@ -1282,6 +1282,8 @@ class PlexMediathek extends IPSModuleStrict
             'o'   => (int)(($ud['PlaybackPositionTicks'] ?? 0) / 10000),
             'a'   => (int)strtotime((string)($m['DateCreated'] ?? '')),
             'r'   => isset($m['CommunityRating']) ? round((float)$m['CommunityRating'], 1) : null,
+            // 2.8.0: genres for the genre filter of the library
+            'g'   => array_values(array_filter(array_map('strval', (array)($m['Genres'] ?? [])))),
         ];
         if ($type === 'show') {
             $e['n'] = (int)($m['RecursiveItemCount'] ?? 0);
@@ -3290,6 +3292,8 @@ class PlexMediathek extends IPSModuleStrict
             'o'   => (int)($m['viewOffset'] ?? 0),
             'a'   => (int)($m['addedAt'] ?? 0),
             'r'   => isset($m['audienceRating']) ? round((float)$m['audienceRating'], 1) : null,
+            // 2.8.0: genres for the genre filter of the library
+            'g'   => array_values(array_filter(array_map(static fn($g) => (string)($g['tag'] ?? ''), (array)($m['Genre'] ?? [])))),
         ];
         if ($e['typ'] === 'show') {
             $e['n'] = (int)($m['leafCount'] ?? 0);
@@ -5014,7 +5018,7 @@ class PlexMediathek extends IPSModuleStrict
         if ($server === '') {
             $server = $this->ServerInfo()['name'] ?? $this->Srv();
         }
-        $words = ['Loading …', 'Plex not reachable', 'No titles', 'Search titles …', 'A – Z', 'Newest', 'Year', 'Rating', 'Unwatched',
+        $words = ['Loading …', 'Plex not reachable', 'No titles', 'Search titles …', 'A – Z', 'Newest', 'Year', 'Rating', 'Unwatched', 'All genres',
             'This category is protected.', 'Enter code', 'Enter security code', 'No connection', 'Play on TV', 'Resume', 'From the start',
             'Continue', 'Play', 'Season', 'Seasons', 'Episodes', 'watched', 'Genre', 'Director', 'Starring', 'at', 'remaining', 'titles',
             'No episodes', 'Loading episodes …', 'Command not received (Plex app open?)', 'TV on', 'TV off', 'Ready', 'Lock again',
