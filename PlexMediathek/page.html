@@ -33,8 +33,15 @@ input[type=search]{width:100%;padding:0 12px 0 36px;outline:none}input[type=sear
 select{flex:none;padding:0 10px;cursor:pointer;outline:none}
 #genre{max-width:220px}
 /* 2.9.0: collection cover – stacked look + number of films */
-.k.ko img{box-shadow:5px -5px 0 -1px #2c3a47,10px -10px 0 -2px #1d2731}
-.k .kb{position:absolute;top:6px;left:6px;background:#000c;color:#fff;border-radius:8px;font-size:12px;font-weight:700;padding:2px 7px}
+.k.ko img{box-shadow:5px -5px 0 -1px #2c3a47,10px -10px 0 -2px #1d2731;outline:2px solid var(--acc,#e5a00d);outline-offset:-2px}
+/* 2.9.1: clearly visible band "COLLECTION · 9" across the top of the cover */
+.k .kb{position:absolute;top:0;left:0;right:0;border-radius:6px 6px 0 0;background:var(--acc,#e5a00d);color:var(--onacc,#111);text-align:center;
+ font-size:clamp(11px,.85vw,14px);font-weight:800;letter-spacing:.07em;text-transform:uppercase;padding:5px 2px;box-shadow:0 2px 8px #0008;white-space:nowrap;overflow:hidden}
+.k.ko .gs{top:32px}.raster.v-s .k .kb{font-size:10px;padding:3px 1px;letter-spacing:.02em}
+.sgr{padding:4px 34px 30px}.sgr h3{margin:6px 0 12px;font-size:18px;color:#cfdbe6}.sgr .raster{padding:0}
+.zs{position:absolute;left:14px;top:14px;z-index:3;height:38px;padding:0 14px;border-radius:19px;background:#0009;border:1px solid #ffffff22;display:flex;align-items:center;cursor:pointer;color:#e6eef5;font-weight:600}
+.zs:hover{background:var(--acc,#e5a00d);color:var(--onacc,#111)}
+@media(max-width:760px){.sgr{padding:4px 18px 20px}}
 #zur{max-width:260px;overflow:hidden;text-overflow:ellipsis}#genre.an{border-color:var(--acc,#e5a00d);color:var(--acc,#e5a00d)}
 .tog{flex:none;height:42px;display:flex;align-items:center;gap:6px;padding:0 14px;border:1px solid #26323e;background:#0e141a;border-radius:10px;
  color:#a9b9c7;font-size:15px;font-weight:600;cursor:pointer;user-select:none;white-space:nowrap}
@@ -322,8 +329,24 @@ var NAV=CFG.nav||0;
 var SAMM=null;
 function sammName(x){return /sammlung|collection|reihe|saga|trilog/i.test(x.t)?x.t:T('Collection %s').replace('%s',x.t)}
 function sammKarte(x){var gs=x.nv>=x.n;
- return '<div class="k ko" data-k="'+x.k+'"><img loading="lazy" src="'+bild(x.th)+'" alt=""><span class="kb">▤ '+x.n+'</span>'+(gs?'<span class="gs">✓</span>':'')
- +'<div class="ti">'+e(sammName(x))+'</div><div class="un">'+e(T('%d films').replace('%d',x.n))+'</div></div>'}
+ return '<div class="k ko" data-k="'+x.k+'"><img loading="lazy" src="'+bild(x.th)+'" alt=""><span class="kb">▤ '+e(T('Collection'))+' · '+x.n+'</span>'+(gs?'<span class="gs">✓</span>':'')
+ +'<div class="ti">'+e(x.t)+'</div><div class="un">'+e(T('%d films').replace('%d',x.n))+'</div></div>'}
+// 2.9.1: collection window like the film window – poster, facts, summary, below the films as covers (tap = film window with way back)
+function sammDetail(x){var m=x.m.slice().sort(function(a,b){return (a.y||9999)-(b.y||9999)}),ys=m.map(function(y){return y.y}).filter(Boolean),ch=[];
+ ch.push('<span>▤ '+e(T('%d films').replace('%d',x.n))+'</span>');
+ if(ys.length)ch.push('<span>'+Math.min.apply(null,ys)+(Math.max.apply(null,ys)>Math.min.apply(null,ys)?' – '+Math.max.apply(null,ys):'')+'</span>');
+ var dz=m.reduce(function(s,y){return s+(y.d||0)},0);if(dz)ch.push('<span>'+zeit(dz*60000)+'</span>');
+ ch.push('<span>✓ '+x.nv+' / '+x.n+' '+e(T('watched'))+'</span>');
+ var nx=m.filter(function(y){return y.o>0})[0]||m.filter(function(y){return !y.v})[0];
+ var h='<span class="x" onclick="zu()">✕</span><div class="hero" id="hero"><img class="po" src="'+bild(x.th)+'" alt=""><div class="hi"><h2>'+e(sammName(x))+'</h2>'
+  +'<div class="chips">'+ch.join('')+'</div>'+(x.s?'<div class="sum">'+e(x.s)+'</div>':'')
+  +(x.g&&x.g.length?'<div class="cr"><b>'+e(T('Genre'))+'</b>&nbsp; '+e(x.g.slice(0,6).join(', '))+'</div>':'')
+  +'<div class="knopf">'+(nx?knopf(nx.k,nx.o>0?1:0,'▶ '+e(nx.t)):'')+'</div></div></div>'
+  +'<div class="sgr"><div class="raster v-c">'+m.map(karte).join('')+'</div></div>';
+ var dlg=document.getElementById('dlg'),ov=document.getElementById('ov');dlg.style.maxWidth='';dlg.className='dlg gr';dlg.innerHTML=h;ov.classList.add('an');ov.scrollTop=0;
+ dlg.onclick=function(ev){var k=ev.target.closest('.sgr .k');if(!k)return;var y=m.filter(function(z){return z.k==k.getAttribute('data-k')})[0];if(!y)return;
+  detail(y);var d=document.getElementById('dlg');d.insertAdjacentHTML('afterbegin','<span class="zs">‹ '+e(sammName(x))+'</span>');d.querySelector('.zs').onclick=function(){sammDetail(x)}};
+ if(x.ar){var im=new Image();im.onload=function(){var he=document.getElementById('hero');if(he)he.style.backgroundImage='url("'+im.src+'")'};im.src=bild(x.ar)+'&g=1'}}
 function karte(x){if(x.typ=='coll')return sammKarte(x);var gs=x.typ=='show'?(x.n&&x.nv>=x.n):x.v>0,pr='';
  if(x.typ!='show'&&x.o>0&&x.d)pr='<div class="bar"><i style="width:'+Math.min(100,x.o/600/x.d)+'%"></i></div>';
  if(x.typ=='show'&&x.nv>0&&x.nv<x.n)pr='<div class="bar"><i style="width:'+(100*x.nv/x.n)+'%"></i></div>';
@@ -404,7 +427,7 @@ var NVW={c:'Covers',s:'Small covers',l:'Large covers',li:'List',r:'Shelves'};
 document.getElementById('ras').onclick=function(ev){var sp=ev.target.closest('.sp');if(sp){var rr=sp.parentNode.querySelector('.r');rr.scrollLeft+=(sp.classList.contains('l')?-1:1)*rr.clientWidth*.9;return}
  var k=ev.target.closest('.k');if(!k)return;
  var kk=k.getAttribute('data-k'),x=(SAMM?SAMM.m:daten).concat(daten).filter(function(d){return d.k==kk})[0];if(!x)return;
- if(x.typ=='coll'){SAMM=x;PG=0;zeigen();return}detail(x)};
+ if(x.typ=='coll'){sammDetail(x);return}detail(x)};
 document.getElementById('zur').onclick=function(){SAMM=null;zeigen()};
 document.getElementById('ov').onclick=function(ev){if(ev.target.id=='ov')zu()};
 function zu(){document.getElementById('ov').classList.remove('an')}

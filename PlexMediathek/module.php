@@ -3293,7 +3293,7 @@ class PlexMediathek extends IPSModuleStrict
         $out = [];
         try {
             if ($this->JF()) {
-                $bs = $this->JfJson('/Users/' . $this->JfUser() . '/Items?IncludeItemTypes=BoxSet&Recursive=true&Limit=300', $this->ListTimeout());
+                $bs = $this->JfJson('/Users/' . $this->JfUser() . '/Items?IncludeItemTypes=BoxSet&Recursive=true&Limit=300&Fields=Overview', $this->ListTimeout());
                 if ($bs === null) {
                     throw new Exception('box sets');
                 }
@@ -3303,7 +3303,7 @@ class PlexMediathek extends IPSModuleStrict
                     $m = array_map(static fn($c) => (string)($c['Id'] ?? ''), $ch['Items'] ?? []);
                     $out[] = ['id' => $id, 't' => (string)($b['Name'] ?? ''),
                         'th' => isset($b['ImageTags']['Primary']) ? 'jf/' . $id . '/Primary/' . $b['ImageTags']['Primary'] : '',
-                        'ar' => !empty($b['BackdropImageTags'][0]) ? 'jf/' . $id . '/Backdrop/' . $b['BackdropImageTags'][0] : '', 'm' => $m];
+                        'ar' => !empty($b['BackdropImageTags'][0]) ? 'jf/' . $id . '/Backdrop/' . $b['BackdropImageTags'][0] : '', 's' => (string)($b['Overview'] ?? ''), 'm' => $m];
                 }
             } else {
                 $cs = $this->PlexJson('/library/sections/' . $key . '/collections', $this->ListTimeout());
@@ -3314,7 +3314,7 @@ class PlexMediathek extends IPSModuleStrict
                     $rk = (string)($c['ratingKey'] ?? '');
                     $ch = $this->PlexJson('/library/collections/' . $rk . '/children');
                     $m = array_map(static fn($x) => (string)($x['ratingKey'] ?? ''), $ch['Metadata'] ?? []);
-                    $out[] = ['id' => $rk, 't' => (string)($c['title'] ?? ''), 'th' => (string)($c['thumb'] ?? ''), 'ar' => (string)($c['art'] ?? ''), 'm' => $m];
+                    $out[] = ['id' => $rk, 't' => (string)($c['title'] ?? ''), 'th' => (string)($c['thumb'] ?? ''), 'ar' => (string)($c['art'] ?? ''), 's' => (string)($c['summary'] ?? ''), 'm' => $m];
                 }
             }
         } catch (Throwable $x) {
@@ -3360,7 +3360,7 @@ class PlexMediathek extends IPSModuleStrict
                 }
             }
             $groups[] = ['k' => 'c' . $c['id'], 'typ' => 'coll', 't' => $c['t'], 'ot' => '', 'y' => $m[0]['y'], 'th' => $th, 'ar' => $ar,
-                's' => '', 'g' => $g, 'n' => count($m), 'nv' => count(array_filter($m, static fn($x) => ($x['v'] ?? 0) > 0)),
+                's' => mb_substr((string)($c['s'] ?? ''), 0, 900), 'g' => $g, 'n' => count($m), 'nv' => count(array_filter($m, static fn($x) => ($x['v'] ?? 0) > 0)),
                 'a' => max(array_map(static fn($x) => (int)($x['a'] ?? 0), $m)), 'r' => null, 'v' => 0, 'o' => 0, 'd' => 0, 'fsk' => null, 'm' => $m];
         }
         if ($groups === []) {
@@ -5113,7 +5113,7 @@ class PlexMediathek extends IPSModuleStrict
         if ($server === '') {
             $server = $this->ServerInfo()['name'] ?? $this->Srv();
         }
-        $words = ['Loading …', 'Plex not reachable', 'No titles', 'Search titles …', 'A – Z', 'Newest', 'Year', 'Rating', 'Unwatched', 'All genres', 'Collection %s', '%d films',
+        $words = ['Loading …', 'Plex not reachable', 'No titles', 'Search titles …', 'A – Z', 'Newest', 'Year', 'Rating', 'Unwatched', 'All genres', 'Collection', 'Collection %s', '%d films',
             'This category is protected.', 'Enter code', 'Enter security code', 'No connection', 'Play on TV', 'Resume', 'From the start',
             'Continue', 'Play', 'Season', 'Seasons', 'Episodes', 'watched', 'Genre', 'Director', 'Starring', 'at', 'remaining', 'titles',
             'No episodes', 'Loading episodes …', 'Command not received (Plex app open?)', 'TV on', 'TV off', 'Ready', 'Lock again',
