@@ -2080,12 +2080,26 @@ class PlexMediathek extends IPSModuleStrict
     /** Switches the Sonos soundbar of the TV back to its TV input (e.g. after radio), if configured and not already on TV. */
     private function SonosTV(): bool
     {
-        $host = trim($this->ReadPropertyString('SonosHost'));
-        if ($host === '') {
+        $given = trim($this->ReadPropertyString('SonosHost'));
+        if ($given === '') {
             return false;
+        }
+        // Any speaker of the room may be entered (e.g. a surround or the sub): use the soundbar the room belongs to.
+        $cache = explode('|', $this->GetBuffer('SonosRincon'));
+        if (($cache[0] ?? '') === $given && count($cache) === 3) {
+            [, $host, $rincon] = $cache;
+        } else {
+            [$host, $rincon] = $this->SonosMaster($given);
+            if ($rincon === '') {
+                $this->SendDebug('Sonos', "$given not reachable or no Sonos", 0);
+                return false;
+            }
+            $this->SetBuffer('SonosRincon', $given . '|' . $host . '|' . $rincon);
+            $this->SendDebug('Sonos', "$given -> soundbar $host ($rincon)", 0);
         }
         $media = $this->SonosSoap($host, 'GetMediaInfo');
         if ($media === null) {
+            $this->SetBuffer('SonosRincon', '');
             $this->SendDebug('Sonos', "$host not reachable", 0);
             return false;
         }
@@ -2093,17 +2107,6 @@ class PlexMediathek extends IPSModuleStrict
         if (strpos($uri, 'x-sonos-htastream:') === 0) {
             $this->SendDebug('Sonos', 'already on TV', 0);
             return true;
-        }
-        $cache = explode('|', $this->GetBuffer('SonosRincon'));
-        $rincon = ($cache[0] ?? '') === $host ? ($cache[1] ?? '') : '';
-        if ($rincon === '') {
-            [$c, $b] = $this->Http('GET', 'http://' . $host . ':1400/xml/device_description.xml', '', [], 3);
-            $rincon = ($c === 200 && preg_match('#<UDN>uuid:(RINCON_[0-9A-Fa-f]+)#', $b, $m)) ? $m[1] : '';
-            if ($rincon === '') {
-                $this->SendDebug('Sonos', 'RINCON id not found', 0);
-                return false;
-            }
-            $this->SetBuffer('SonosRincon', $host . '|' . $rincon);
         }
         if (strpos($uri, 'x-rincon:') === 0) {
             // member of another group (e.g. radio in several rooms): leave it first
@@ -2114,6 +2117,31 @@ class PlexMediathek extends IPSModuleStrict
             && $this->SonosSoap($host, 'Play', '<Speed>1</Speed>') !== null;
         $this->SendDebug('Sonos', 'TV input ' . ($ok ? 'ok' : 'failed') . " (was: $uri)", 0);
         return $ok;
+    }
+
+    /** Soundbar (main player) of the room a Sonos speaker belongs to: [host, RINCON id]; RINCON '' = not found. */
+    private function SonosMaster(string $host): array
+    {
+        $ns = 'urn:schemas-upnp-org:service:ZoneGroupTopology:1';
+        $body = '<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
+            . '<s:Body><u:GetZoneGroupState xmlns:u="' . $ns . '"></u:GetZoneGroupState></s:Body></s:Envelope>';
+        [$c, $b] = $this->Http('POST', 'http://' . $host . ':1400/ZoneGroupTopology/Control', $body,
+            ['Content-Type: text/xml; charset="utf-8"', 'SOAPACTION: "' . $ns . '#GetZoneGroupState"'], 4);
+        if ($c === 200) {
+            $s = html_entity_decode(html_entity_decode($b));
+            $pos = strpos($s, 'Location="http://' . $host . ':1400/');
+            if ($pos !== false) {
+                // satellites (surrounds, sub) are listed inside the <ZoneGroupMember> of their soundbar
+                $start = strrpos(substr($s, 0, $pos), '<ZoneGroupMember ');
+                $tag = $start === false ? '' : substr($s, $start, strpos($s, '>', $start) - $start);
+                if (preg_match('#UUID="(RINCON_[0-9A-Fa-f]+)"#', $tag, $u) && preg_match('#Location="http://([^:/"]+)#', $tag, $l)) {
+                    return [$l[1], $u[1]];
+                }
+            }
+        }
+        // fallback: the speaker itself
+        [$c, $b] = $this->Http('GET', 'http://' . $host . ':1400/xml/device_description.xml', '', [], 3);
+        return [$host, ($c === 200 && preg_match('#<UDN>uuid:(RINCON_[0-9A-Fa-f]+)#', $b, $m)) ? $m[1] : ''];
     }
 
     /** AVTransport call on a Sonos player; null = error. */

@@ -209,7 +209,7 @@ creates three variables that replace a separate TV module (e.g. for scenes "TV o
 
 ## Sonos soundbar on the TV (from 2.8)
 
-If the TV sound runs through a Sonos soundbar (Arc, Beam, Ray, Playbar …), enter its IP address under „Switching on the TV“ at
+If the TV sound runs through a Sonos soundbar (Arc, Beam, Ray, Playbar …), enter its IP address (a surround speaker or sub of the same room works too, the module finds the soundbar itself) under „Switching on the TV“ at
 **„Sonos soundbar of the TV“**. If radio or music was played on this Sonos in the meantime, the module switches it back to the TV
 input when a title starts and when playback continues (play after pause, in the library as well as on the remote tile).
 If the soundbar is a member of a Sonos group, it leaves the group first. If it is already on TV, nothing happens.
