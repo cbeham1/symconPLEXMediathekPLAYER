@@ -333,7 +333,7 @@ var NAV=CFG.nav||0;
 var SAMM=null;
 function sammName(x){return /sammlung|collection|reihe|saga|trilog/i.test(x.t)?x.t:T('Collection %s').replace('%s',x.t)}
 function sammKarte(x){var gs=x.nv>=x.n;
- return '<div class="k ko" data-k="'+x.k+'"><img loading="lazy" src="'+bild(x.th)+'" alt=""><span class="kb">'+e(T('Collection'))+'</span>'+(gs?'<span class="gs">✓</span>':'')
+ return '<div class="k ko" data-k="'+x.k+'"><img loading="lazy" src="'+(bild(x.th)||LEER)+'" onerror="ohne(this)" alt=""><span class="kb">'+e(T('Collection'))+'</span>'+(gs?'<span class="gs">✓</span>':'')
  +'<div class="ti">'+e(x.t)+'</div><div class="un">'+e(T('%d films').replace('%d',x.n))+'</div></div>'}
 // 2.9.1: collection window like the film window – poster, facts, summary, below the films as covers (tap = film window with way back)
 function sammDetail(x){var m=x.m.slice().sort(function(a,b){return (a.y||9999)-(b.y||9999)}),ys=m.map(function(y){return y.y}).filter(Boolean),ch=[];
@@ -342,7 +342,7 @@ function sammDetail(x){var m=x.m.slice().sort(function(a,b){return (a.y||9999)-(
  var dz=m.reduce(function(s,y){return s+(y.d||0)},0);if(dz)ch.push('<span>'+zeit(dz*60000)+'</span>');
  ch.push('<span>✓ '+x.nv+' / '+x.n+' '+e(T('watched'))+'</span>');
  var nx=m.filter(function(y){return y.o>0})[0]||m.filter(function(y){return !y.v})[0];
- var h='<span class="x" onclick="zu()">✕</span><div class="hero" id="hero"><img class="po" src="'+bild(x.th)+'" alt=""><div class="hi"><h2>'+e(sammName(x))+'</h2>'
+ var h='<span class="x" onclick="zu()">✕</span><div class="hero" id="hero"><img class="po" src="'+(bild(x.th)||LEER)+'" onerror="ohne(this)" alt=""><div class="hi"><h2>'+e(sammName(x))+'</h2>'
   +'<div class="chips">'+ch.join('')+'</div>'+(x.s?'<div class="sum">'+e(x.s)+'</div>':'')
   +(x.g&&x.g.length?'<div class="cr"><b>'+e(T('Genre'))+'</b>&nbsp; '+e(x.g.slice(0,6).join(', '))+'</div>':'')
   +'<div class="knopf">'+(nx?knopf(nx.k,nx.o>0?1:0,'▶ '+e(nx.t)):'')+'</div></div></div>'
@@ -356,7 +356,7 @@ function karte(x){if(x.typ=='coll')return sammKarte(x);var gs=x.typ=='show'?(x.n
  if(x.typ=='show'&&x.nv>0&&x.nv<x.n)pr='<div class="bar"><i style="width:'+(100*x.nv/x.n)+'%"></i></div>';
  return '<div class="k" data-k="'+x.k+'"><img loading="lazy" src="'+(bild(x.th)||LEER)+'" onerror="ohne(this)" alt="">'+pr+(gs?'<span class="gs">✓</span>':'')
  +'<div class="ti">'+e(x.t)+'</div><div class="un">'+(x.y||'')+(x.typ=='show'?' · '+x.st+' '+e(T(x.st==1?'Season':'Seasons')):'')+'</div></div>'}
-function zeile(x){if(x.typ=='coll')return '<div class="li-z k" data-k="'+x.k+'"><img loading="lazy" src="'+bild(x.th)+'" alt=""><div class="t"><div>'+e(sammName(x))+'</div><small>'
+function zeile(x){if(x.typ=='coll')return '<div class="li-z k" data-k="'+x.k+'"><img loading="lazy" src="'+(bild(x.th)||LEER)+'" onerror="ohne(this)" alt=""><div class="t"><div>'+e(sammName(x))+'</div><small>'
   +e(T('%d films').replace('%d',x.n))+(x.nv?' · '+x.nv+'/'+x.n+' ✓':'')+'</small></div><span class="c">'+(x.y||'')+'</span><span class="c d"></span><span class="c r"></span><span></span><span class="go">▤</span></div>';
  var gs=x.typ=='show'?(x.n&&x.nv>=x.n):x.v>0,info='';
  if(x.typ!='show'&&x.o>0&&x.d)info=T('at')+' '+zeit(x.o);else if(x.typ=='show')info=x.st+' '+T(x.st==1?'Season':'Seasons')+(x.nv>0&&x.nv<x.n?' · '+x.nv+'/'+x.n:'');else if(gs)info='✓ '+T('watched');
