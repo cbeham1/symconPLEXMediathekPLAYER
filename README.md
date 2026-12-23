@@ -8,12 +8,17 @@ If the TV is off, the module switches it on first and starts the app. **Deutsch:
 
 ![Details](docs/detail.png)
 
+Movies grouped by collection, genre filter and A–Z bar (example data):
+
+![Collections, genre filter and A–Z bar](docs/sammlungen.png)
+
 ## Features
 
 * **Plex or Jellyfin** as server – or **both in one tile** with a switch; button **“Search servers in the network”** finds both automatically
 * Title row “Library on *server* with *TV*” (names from the server or freely selectable)
 * Libraries as groups and categories (e.g. “Movies Kids” → **Movies › Kids**), order and visibility per library
-* Cover grid with search, sorting (A–Z, newest, year, rating), “Unwatched” filter, check mark for watched titles and progress bar
+* Cover grid with search, sorting (A–Z, newest, year, rating), “Unwatched” filter, check mark for watched titles and progress bar; placeholder for missing covers
+* **Genre filter** next to the sorting and **collections** as one cover (see [Genre filter and collections](#genre-filter-and-collections-from-28))
 * Large **detail dialog** with background art, summary, age rating, duration, rating, resolution, audio, genre, director and cast;
   “Play on TV” or “Resume” / “From the beginning”
 * **Series**: seasons and episodes, “Continue” with the next episode
@@ -25,7 +30,7 @@ If the TV is off, the module switches it on first and starts the app. **Deutsch:
 * Footer with status (“Switching TV on …”, “Playing on TV: …”) and pause / play / stop
 * Covers are cached locally and completed every night – the tile loads instantly
 * Optional additional HTML box variable for the WebFront
-* Optional tile **“Now playing”** (HTML box variable): poster, backdrop, title, audio track, progress and end time, below it a strip of **“Similar movies / series”** from your own library (tap = info window with play); time line to tap/drag (also in the library banner)
+* Optional tile **“Now playing”** (HTML box variable): poster, backdrop, title, leading actors, audio track, progress and end time, below it a strip of **“Similar movies / series”** from your own library (tap = info window with play); time line to tap/drag (also in the library banner)
   of the title on the selected player; titles from PIN libraries only as a note
 
 ## Requirements
@@ -109,6 +114,23 @@ Everything under **Display** in the instance:
 title not yet watched, changes every 30 min) · cinema curtain · quiet TV with clock ·
 **bento overview** (clock, continue watching, new this week, kids' screen time) · **ambient gallery** (cross-fading scenes of new titles with glass card and clock). Own views for “server not reachable” and
 “title from a protected library”. Only libraries without PIN are used.
+
+**Tablets (from 2.7):** at tablet widths the banner of the title playing is on the left and the selection bars are next to it on the right.
+Tall “Now playing” tiles show a small poster at the top left, larger fonts and the summary across the full width.
+
+**A–Z bar (from 2.9.5):** a letter jumps exactly to the first title with this letter; letters without titles are greyed out.
+
+## Genre filter and collections (from 2.8)
+
+- **Genre filter:** selection next to the sorting with the number of titles per genre, e.g. “Science Fiction (42)”.
+  In German, English Plex genres are translated and duplicates merged.
+- **Collections (from 2.9):** with the option **“Group films by collection”** (under Display, off by default) the movies of a Plex collection
+  or Jellyfin box set appear as **one cover** with a golden ribbon “COLLECTION” and the number of movies – from two movies in the same library.
+  The search also finds movies inside a collection.
+- **Collection window:** a tap shows poster, years, total duration, number of watched movies, summary, genres, a button for the next unwatched
+  movie and all movies as covers below. “‹ Collection …” leads back from the movie window.
+
+![Collection window (example data)](docs/sammlung-fenster.png)
 
 ## History and kids' screen time (from 2.0)
 
@@ -196,6 +218,8 @@ input selection (LG, Sony, Roku), D-pad with OK, volume and channel (hold = repe
 forward and app buttons (Plex or Jellyfin first, then Netflix, Prime Video, YouTube, Disney+ – own list as `Name=App-ID; …`). Uses the
 built-in TV control (LG, Samsung, Sony, Roku, Fire TV / Android TV via ADB); with other players (e.g. Apple TV) the remote of the
 Plex / Jellyfin app while it is open.
+
+If nothing is playing via Plex or Jellyfin, the remote control shows the app in the foreground of the TV (Netflix, Disney+ …, from 2.9.4).
 
 ## TV status variables (from 2.6)
 

@@ -9,12 +9,17 @@ durchsuchen und einen Film oder eine Serienfolge mit einem Fingertipp **am Ferns
 
 ![Detailansicht](docs/detail.png)
 
+Filme nach Sammlung gruppiert, Genre-Filter und A–Z-Leiste (Beispieldaten):
+
+![Sammlungen, Genre-Filter und A–Z-Leiste](docs/sammlungen.png)
+
 ## Funktionen
 
 * **Plex oder Jellyfin** als Server wählbar – oder **beide in einer Kachel** mit Umschalter; Knopf **„Server im Netzwerk suchen“** findet beide automatisch
 * Titelzeile „Mediathek auf *Server* mit *Fernseher*“ (Namen vom Server oder frei wählbar)
 * Bibliotheken als Gruppen und Kategorien (z. B. „Filme Kinder“ → **Filme › Kinder**), Reihenfolge und Anzeige je Bibliothek einstellbar
-* Cover-Raster mit Suche, Sortierung (A–Z, neueste, Jahr, Bewertung), Filter „Ungesehen“, Häkchen für Gesehenes und Fortschrittsbalken
+* Cover-Raster mit Suche, Sortierung (A–Z, neueste, Jahr, Bewertung), Filter „Ungesehen“, Häkchen für Gesehenes und Fortschrittsbalken; Platzhalter bei fehlendem Cover
+* **Genre-Filter** neben der Sortierung und **Sammlungen** als ein Cover (siehe [Genre-Filter und Sammlungen](#genre-filter-und-sammlungen-ab-28))
 * Großes **Detailfenster** mit Hintergrundbild, Inhalt, FSK, Laufzeit, Bewertung, Auflösung, Ton, Genre, Regie und Darsteller;
   „Am TV abspielen“ bzw. „Fortsetzen“ / „Von Anfang“
 * **Serien**: Staffeln und Folgen, „Weiterschauen“ mit der nächsten Folge
@@ -26,7 +31,7 @@ durchsuchen und einen Film oder eine Serienfolge mit einem Fingertipp **am Ferns
 * Fußleiste mit Status („TV wird eingeschaltet …“, „Läuft am TV: …“) und Pause / Play / Stopp
 * Cover werden lokal zwischengespeichert und jede Nacht ergänzt – die Kachel lädt sofort
 * Optional zusätzliche HTML-Box-Variable für das WebFront
-* Optional Kachel **„Jetzt läuft“** (HTML-Box-Variable): Cover, Szenenbild, Titel, Tonspur, Fortschritt und Endzeit, darunter eine Leiste **„Ähnliche Filme / Serien“** aus der eigenen Mediathek (antippen = Infofenster mit Abspielen); Zeitleiste zum Antippen/Ziehen (auch im Mediathek-Banner)
+* Optional Kachel **„Jetzt läuft“** (HTML-Box-Variable): Cover, Szenenbild, Titel, Hauptdarsteller, Tonspur, Fortschritt und Endzeit, darunter eine Leiste **„Ähnliche Filme / Serien“** aus der eigenen Mediathek (antippen = Infofenster mit Abspielen); Zeitleiste zum Antippen/Ziehen (auch im Mediathek-Banner)
   des Titels auf dem gewählten Player; Titel aus PIN-Bibliotheken nur als Hinweis
 
 ## Voraussetzungen
@@ -121,6 +126,23 @@ Filmtipp (Szenenbild eines noch nicht gesehenen Titels, wechselt alle 30 min) ·
 **Bento-Übersicht** (Uhr, Weiterschauen, Neu diese Woche, Fernsehzeit Kinder) · **Ambient-Galerie** (überblendende Szenenbilder neuer Titel mit Glaskarte und Uhr).
 Eigene Ansichten für „Server nicht erreichbar“ und „Titel aus geschützter Bibliothek“. Es werden nur Bibliotheken ohne PIN verwendet.
 
+**Tablets (ab 2.7):** Bei Tablet-Breiten steht das Banner des laufenden Titels links, die Auswahlleisten stehen rechts daneben.
+Hohe „Jetzt läuft“-Kacheln zeigen ein kleines Poster oben links, größere Schrift und die Beschreibung über die ganze Breite.
+
+**A–Z-Leiste (ab 2.9.5):** Ein Buchstabe springt genau auf den ersten Titel mit diesem Buchstaben; Buchstaben ohne Titel sind ausgegraut.
+
+## Genre-Filter und Sammlungen (ab 2.8)
+
+- **Genre-Filter:** Auswahl neben der Sortierung mit der Anzahl je Genre, z. B. „Science Fiction (42)“. Englische Plex-Genres werden
+  auf Deutsch angezeigt und doppelte zusammengelegt („Sci-Fi“ und „Science Fiction“, „Short“ = „Kurzfilm“).
+- **Sammlungen (ab 2.9):** Mit der Option **„Filme nach Sammlung gruppieren“** (unter Anzeige, Standard aus) erscheinen die Filme einer
+  Plex-Sammlung bzw. eines Jellyfin-Boxsets als **ein Cover** mit goldenem Band „SAMMLUNG“ und der Anzahl der Filme – ab zwei Filmen
+  in derselben Bibliothek. Die Suche findet auch Filme innerhalb einer Sammlung.
+- **Sammlungsfenster:** Antippen zeigt Poster, Jahre, Gesamtlaufzeit, Anzahl der gesehenen Filme, Beschreibung, Genres, einen Knopf für den
+  nächsten ungesehenen Film und darunter alle Filme als Cover. Aus dem Filmfenster führt „‹ Sammlung …“ zurück.
+
+![Sammlungsfenster (Beispieldaten)](docs/sammlung-fenster.png)
+
 ## Verlauf und Fernsehzeit Kinder (ab 2.0)
 
 Unter **Verlauf und Fernsehzeit Kinder** einschalten. Die Instanz zeichnet dann alle 15 s auf, was am Fernseher läuft:
@@ -210,6 +232,8 @@ Unter **Fernbedienung** die **Kachel Fernbedienung** einschalten → HTML-Box-Va
 Zurück/Home/Ton aus/Menü, Zurückspulen/Play/Pause/Stopp/Vorspulen und App-Knöpfe (Plex bzw. Jellyfin zuerst, dann Netflix, Prime Video,
 YouTube, Disney+ – eigene Liste als `Name=App-ID; …`). Gesteuert wird über die eingebaute TV-Steuerung (LG, Samsung, Sony, Roku,
 Fire TV / Android TV über ADB); bei anderen Playern (z. B. Apple TV) über die Fernsteuerung der Plex-/Jellyfin-App, solange sie offen ist.
+
+Spielt über Plex bzw. Jellyfin nichts, zeigt die Fernbedienung die App im Vordergrund des Fernsehers (Netflix, Disney+ …, ab 2.9.4).
 
 ## TV-Statusvariablen (ab 2.6)
 
