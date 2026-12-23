@@ -229,8 +229,19 @@ svg.sy .v{fill:currentColor;stroke-width:1.2}
 .li-z .c.r svg.sy{color:var(--acc)}
 .live{display:inline-block;width:.6em;height:.6em;border-radius:50%;background:currentColor;margin-right:.5em;animation:pu 1.6s ease-in-out infinite}
 .zs{gap:6px}
-body.str .kopf{flex-wrap:wrap}body.str .kopf .such{min-width:220px}
 @media(max-width:1000px){body.str .kopf .seg{max-width:100%;overflow-x:auto;scrollbar-width:none}}
+/* 2.10.2: filter bar always in one line; e1..e5 = steps of saving width, wr = wrap (small screens) */
+body:not(.banan) .kopf{flex-wrap:nowrap}body.wr:not(.banan) .kopf{flex-wrap:wrap}
+body.wr .kopf .such{min-width:200px}body:not(.wr):not(.banan) .kopf .such{min-width:150px}
+.st3{color:#7f93a6}.st3:before{content:'\00a0\00b7\00a0'}body:not(.e1) .st3{display:none}
+body.e1 .kopf .anz{display:none}
+body.e1 .kopf{gap:8px;padding:8px 10px}
+body.e1 #ung{font-size:0;gap:0;padding:0;width:clamp(48px,3.4vw,60px);justify-content:center}body.e1 #ung svg.sy{width:24px;height:24px}
+body.e2 .kopf .seg .b{padding:0 12px}body.e2 .kopf .seg .b .ic{margin-right:7px}
+body.e2 .vw b{width:40px}body.e2 .kopf select{padding:0 8px;min-width:0;width:112px}
+body.e3 .seg .b.st:not(.an) .nm{display:none}body.e3 .seg .b.st:not(.an) .ic{margin-right:0;font-size:1.35em}
+body.e4 .kopf .seg .b{font-size:15px;padding:0 10px}body.e4 .kopf select{font-size:15px;width:96px}body.e2 .kopf #genre{width:136px}body.e4 .kopf #genre{width:124px}body.e4 .vw b{width:34px}body.e4 .kopf input{font-size:15px}
+body.e5 .seg#gr .b:not(.st) .ic{display:none}body.e5:not(.banan) .kopf .such{min-width:110px}
 </style></head><body>
 <div class="top">
 <div class="titel"><svg viewBox="0 0 66 32" aria-label="plex"><text x="0" y="25" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="700" fill="#fff" letter-spacing="-.5">ple</text>
@@ -301,7 +312,7 @@ if(CFG.srv=='jellyfin'){document.title='Jellyfin';var lg=document.querySelector(
  +'<text x="0" y="24" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" fill="url(#jg)" letter-spacing="-.3">jellyfin</text>'}
 document.getElementById('such').placeholder=T('Search titles …');
 document.getElementById('sort').innerHTML=[['t','A – Z'],['a','Newest'],['y','Year'],['r','Rating']].map(function(o){return '<option value="'+o[0]+'"'+(o[0]==CFG.sort?' selected':'')+'>'+e(T(o[1]))+'</option>'}).join('');
-document.getElementById('ung').innerHTML=I('eye')+e(T('Unwatched'));document.getElementById('lupe').innerHTML=I('search');document.getElementById('sperr').innerHTML=I('lock');document.getElementById('pl').innerHTML=I('left');document.getElementById('pr').innerHTML=I('right');document.getElementById('kp').title=T('Pause');document.getElementById('kw').title=T('Continue playback');document.getElementById('ks').title=T('Stop');document.getElementById('sperr').title=T('Lock again');
+document.getElementById('ung').title=T('Unwatched');document.getElementById('ung').innerHTML=I('eye')+e(T('Unwatched'));document.getElementById('lupe').innerHTML=I('search');document.getElementById('sperr').innerHTML=I('lock');document.getElementById('pl').innerHTML=I('left');document.getElementById('pr').innerHTML=I('right');document.getElementById('kp').title=T('Pause');document.getElementById('kw').title=T('Continue playback');document.getElementById('ks').title=T('Stop');document.getElementById('sperr').title=T('Lock again');
 document.getElementById('st').textContent=T('Ready');document.getElementById('ras').innerHTML='<div class="leer">'+e(T('Loading …'))+'</div>';
 if(SEK.some(function(s){return /^st/.test(s.k)}))document.body.classList.add('str');
 var gruppen=[];SEK.forEach(function(s){if(gruppen.indexOf(s.gruppe)<0)gruppen.push(s.gruppe)});
@@ -310,11 +321,17 @@ var KURZ={'Dokumentationen':'Dokus','Documentaries':'Docs'};
 function icon(g){var n=g.toLowerCase(),s=SEK.filter(function(x){return x.gruppe==g})[0];
  if(s&&/^st/.test(s.k))return I(s.k.charAt(2));if(/doku|docu/.test(n))return I('globe');if(/video|clip/.test(n))return I('cam');if(/serie|show|tv/.test(n))return I('tv');return I(s&&s.typ=='show'?'tv':'film')}
 function kopf(){var g=document.getElementById('gr'),u=document.getElementById('un');
- g.innerHTML=gruppen.map(function(x){return '<span class="b'+(x==gAkt?' an':'')+'" data-g="'+e(x)+'"><span class="ic">'+icon(x)+'</span>'+e(KURZ[x]||x)+'</span>'}).join('');
+ g.innerHTML=gruppen.map(function(x){var st=SEK.some(function(s){return s.gruppe==x&&/^st/.test(s.k)});return '<span class="b'+(x==gAkt?' an':'')+(st?' st':'')+'" title="'+e(x)+'" data-g="'+e(x)+'"><span class="ic">'+icon(x)+'</span><span class="nm">'+e(KURZ[x]||x)+'</span></span>'}).join('');
  var subs=SEK.filter(function(s){return s.gruppe==gAkt});
  if(!subs.some(function(s){return s.k==sAkt}))sAkt=subs.length?subs[0].k:null;
  u.innerHTML=subs.length>1||subs.length&&subs[0].unter?subs.map(function(s){return '<span class="b'+(s.k==sAkt?' an':'')+'" data-s="'+s.k+'">'+(s.lock&&!TOK?I('lock'):'')+e(s.unter||s.titel)+'</span>'}).join(''):'';
- u.style.display=u.innerHTML?'flex':'none';document.getElementById('sperr').style.display=TOK&&SEK.some(function(s){return s.lock})?'flex':'none';}
+ u.style.display=u.innerHTML?'flex':'none';document.getElementById('sperr').style.display=TOK&&SEK.some(function(s){return s.lock})?'flex':'none';passt()}
+// 2.10.2: saves width step by step until the bar fits into one line
+function passt(){var c=document.body.classList,k=document.querySelector('.kopf'),i;
+ ['e1','e2','e3','e4','e5','wr'].forEach(function(x){c.remove(x)});if(c.contains('banan'))return;
+ if(window.innerWidth<=1000){c.add('wr');return}
+ for(i=1;k.scrollWidth>k.clientWidth+1&&i<6;i++)c.add('e'+i);
+ if(k.scrollWidth>k.clientWidth+1){c.remove('e3');c.remove('e5');c.add('wr')}}
 function akt(){return SEK.filter(function(x){return x.k==sAkt})[0]}
 function istLock(){var s=akt();return s&&s.lock}
 function gesperrt(){var r=document.getElementById('ras');daten=[];document.getElementById('anz').textContent='';
@@ -349,7 +366,7 @@ function genres(){var z={},s=document.getElementById('genre');gNorm();
  var l=Object.keys(z).sort(function(a,b){return a.localeCompare(b,'de')});
  if(GEN&&!z[GEN])GEN='';
  s.innerHTML='<option value="">'+e(T('All genres'))+'</option>'+l.map(function(g){return '<option value="'+e(g)+'"'+(g==GEN?' selected':'')+'>'+e(g)+' ('+z[g]+')</option>'}).join('');
- s.style.display=l.length?'':'none';s.classList.toggle('an',!!GEN)}
+ s.style.display=l.length?'':'none';s.classList.toggle('an',!!GEN);passt()}
 document.getElementById('ung').onclick=function(){ungesehen=!ungesehen;this.classList.toggle('an',ungesehen);zeigen()};
 function laden(){if(!sAkt)return;var r=document.getElementById('ras');
  if(istLock()&&!TOK){gesperrt();pin(laden);return}
@@ -412,7 +429,7 @@ function regal(l){var weiter=l.filter(function(x){return x.typ=='show'?(x.nv>0&&
  return '<div class="regal">'+r('Continue watching',weiter)+r('Recently added',neu)+r('Not yet watched',offen)+r('All titles',l)+'</div>'}
 function buchst(x){var c=(x.t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').charAt(0).toUpperCase();return /[A-Z]/.test(c)?c:'#'}
 function blatt(){return NAV>0&&VW!='r'}
-function hoehe(){var top=document.querySelector('.top').offsetHeight;return Math.max(120,window.innerHeight-top-64)}
+function hoehe(){passt();var top=document.querySelector('.top').offsetHeight;return Math.max(120,window.innerHeight-top-64)}
 function messen(){var r=document.getElementById('ras'),cs=getComputedStyle(r),h=hoehe();
  document.getElementById('wrap').style.height=h+'px';r.style.height=h+'px';
  if(VW=='li'){r.style.gridTemplateColumns='';r.style.justifyContent='';var z=r.querySelector('.li-z');var zh=z?z.offsetHeight:96,lc=cs.gridTemplateColumns.split(' ').filter(Boolean).length||1;PER=lc*Math.max(1,Math.floor((h-12)/zh));return}
@@ -425,6 +442,11 @@ function messen(){var r=document.getElementById('ras'),cs=getComputedStyle(r),h=
   // 2.7.5: on wide screens shrink "Covers" at most 12 %, otherwise they looked like "Small covers" (tablets unchanged)
   if(w>=60&&(VW!='c'||window.innerWidth<1440||w>=k.offsetWidth*0.88)){r.style.gridTemplateColumns='repeat(auto-fill,'+w+'px)';r.style.justifyContent='space-between';cs=getComputedStyle(r);
    k=r.querySelector('.k');kh=k.offsetHeight;rows=Math.max(1,Math.floor((h-pad+gap)/(kh+gap)))}else rows--}
+ // 2.10.2: no further row possible: enlarge the covers (at most 25 %) so that the height is used
+ if(k&&VW!='s'&&!r.style.gridTemplateColumns&&(h-pad+gap)/(kh+gap)-rows>0.04){var i2=k.querySelector('img'),t2=kh-(i2?i2.offsetHeight:kh*0.8),
+   g2=Math.min(Math.floor(((h-pad-gap*(rows-1))/rows-t2-2)/1.5),Math.floor(k.offsetWidth*1.25));
+  if(g2>k.offsetWidth){r.style.gridTemplateColumns='repeat(auto-fill,'+g2+'px)';r.style.justifyContent='space-between';k=r.querySelector('.k');
+   if(Math.floor((h-pad+gap)/(k.offsetHeight+gap))<rows){r.style.gridTemplateColumns='';r.style.justifyContent=''}cs=getComputedStyle(r)}}
  var cols=cs.gridTemplateColumns.split(' ').filter(Boolean).length||1;PER=cols*rows}
 function malen(dx){var r=document.getElementById('ras'),b=document.body,l=LISTE;
  r.className='raster v-'+VW;b.classList.toggle('bl',blatt());b.classList.toggle('abcan',blatt()&&NAV==2&&document.getElementById('sort').value=='t');
@@ -438,7 +460,7 @@ function malen(dx){var r=document.getElementById('ras'),b=document.body,l=LISTE;
  if(dx){r.style.setProperty('--dx',dx+'px');r.classList.add('an')}
  document.getElementById('pl').classList.toggle('aus',PG==0);document.getElementById('pr').classList.toggle('aus',PG>=n-1);
  var abc=b.classList.contains('abcan'),d='';if(!abc&&n<=24)for(var i=0;i<n;i++)d+='<i class="'+(i==PG?'an':'')+'" data-p="'+i+'"></i>';
- var h='<span class="st2">'+e(T('Page %d / %d').replace('%d',PG+1).replace('%d',n))+'</span>'+(d?'<span class="pkt">'+d+'</span>':'');
+ var h='<span class="st2">'+e(T('Page %d / %d').replace('%d',PG+1).replace('%d',n))+'<span class="st3"'+(alt?' style="color:#ffb020"':'')+'>'+e(document.getElementById('anz').textContent)+'</span></span>'+(d?'<span class="pkt">'+d+'</span>':'');
  if(abc){var erst={},akt=buchst(l[von]),z='';l.forEach(function(x,i){var c=buchst(x);if(!(c in erst))erst[c]=i});
   '#ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(function(c){z+=c in erst?'<b class="'+(c==akt?'an':'')+'" data-i="'+erst[c]+'">'+c+'</b>':'<b class="oh">'+c+'</b>'});h+='<span class="abcz">'+z+'</span>'}
  var se=document.getElementById('seiten');se.innerHTML=h;var an=se.querySelector('.abcz b.an');if(an)an.scrollIntoView({block:'nearest',inline:'center'})}
