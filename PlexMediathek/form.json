@@ -309,6 +309,94 @@
         },
         {
             "type": "ExpansionPanel",
+            "caption": "Streaming services (Netflix, Disney+, Prime Video)",
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Shows the most popular titles of the services as own libraries. Playing opens the app of the service on the TV (built-in TV control required). Watch lists and watched state of the services are not available."
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "CheckBox",
+                            "name": "StreamNetflix",
+                            "caption": "Netflix"
+                        },
+                        {
+                            "type": "CheckBox",
+                            "name": "StreamDisney",
+                            "caption": "Disney+"
+                        },
+                        {
+                            "type": "CheckBox",
+                            "name": "StreamPrime",
+                            "caption": "Prime Video"
+                        }
+                    ]
+                },
+                {
+                    "type": "PasswordTextBox",
+                    "name": "TMDBKey",
+                    "caption": "TMDB API key",
+                    "width": "400px"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Free key: themoviedb.org › Settings › API (API key or API read access token)."
+                },
+                {
+                    "type": "Select",
+                    "name": "StreamRegion",
+                    "caption": "Country",
+                    "options": [
+                        {
+                            "caption": "Austria",
+                            "value": "AT"
+                        },
+                        {
+                            "caption": "Germany",
+                            "value": "DE"
+                        },
+                        {
+                            "caption": "Switzerland",
+                            "value": "CH"
+                        }
+                    ]
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "StreamPages",
+                    "caption": "Titles per library (x 20)",
+                    "minimum": 1,
+                    "maximum": 50
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "StreamDirect",
+                    "caption": "Start Netflix titles directly (LG built in, experimental)"
+                },
+                {
+                    "type": "Label",
+                    "caption": "The title ID is looked up at Wikidata; without an ID only the app opens. Disney+ and Prime Video always open the app."
+                },
+                {
+                    "type": "Button",
+                    "caption": "Test streaming services",
+                    "onClick": "echo PLEXMT_TestStreaming($id);"
+                },
+                {
+                    "type": "Label",
+                    "caption": "PIN protection and order: „Libraries and PIN“ (apply and reopen the form first). The PIN does not protect the app on the TV itself."
+                },
+                {
+                    "type": "Label",
+                    "caption": "Titles: TMDB · availability: JustWatch. This product uses the TMDB API but is not endorsed or certified by TMDB."
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
             "caption": "Libraries and PIN",
             "items": [
                 {

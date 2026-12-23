@@ -132,6 +132,23 @@ Tall “Now playing” tiles show a small poster at the top left, larger fonts a
 
 ![Collection window (example data)](docs/sammlung-fenster.png)
 
+## Streaming services: Netflix, Disney+, Prime Video (from 2.10)
+
+Under **Streaming services** Netflix, Disney+ and Prime Video can be switched on one by one (default off). Each service appears as its own group
+with **Movies** and **Series**: the most popular titles in the selected country with covers, search, genre, sorting and detail window.
+
+1. Get a free **TMDB API key**: themoviedb.org › Settings › API (API key or API read access token).
+2. Enter the key, select services and country, apply, **“Test streaming services”**.
+3. Order and PIN protection: reopen the form › **Libraries and PIN**. The PIN protects the tile only, not the app on the TV.
+
+- **Playing** switches the TV on and opens the app of the service (built-in TV control required); search for the title there.
+- **Start Netflix titles directly** (LG built in, experimental, default off): the title ID comes from Wikidata; without an ID only the app opens.
+- The search covers the loaded titles only (default 300 per library, at most 1000). The lists are renewed every 12 hours.
+- Watch lists, “continue watching” and the watched state of the services are not available.
+
+Titles and pictures: [TMDB](https://www.themoviedb.org) · availability: [JustWatch](https://www.justwatch.com). This product uses the TMDB API but is
+not endorsed or certified by TMDB. The TMDB key is free for non-commercial use only.
+
 ## History and kids' screen time (from 2.0)
 
 Switch on under **History and kids' screen time**. Every 15 s the instance records what plays on the TV:
@@ -261,6 +278,7 @@ Scripts for switching on / starting the app receive `$_IPS['ACTION']` (`PowerOn`
 | `PLEXMT_Diagnose(int $id)` | Player diagnosis without token: players at the server, devices of the Plex account (provides, online, local address), control path |
 | `PLEXMT_PairTV(int $id)` | LG webOS built in: pair with the TV (confirm on the TV) |
 | `PLEXMT_TestTV(int $id)` | LG webOS built in: check the connection, app in the foreground |
+| `PLEXMT_TestStreaming(int $id)` | Checks the TMDB key and shows the number of titles per streaming service |
 | `PLEXMT_ShowMessage(int $id, string $Text)` | LG built in: notification on the TV (true = shown) |
 | `PLEXMT_UpdateTV(int $id)` | Update the TV status variables now |
 | `PLEXMT_GetAnnouncement(int $id, string $Context)` | Announcement interface v1 (JSON `{"version":1,"source",…,"items":[{"topic","text","severity","reason"}]}`) |

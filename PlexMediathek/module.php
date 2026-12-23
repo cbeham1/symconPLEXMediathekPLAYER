@@ -147,6 +147,16 @@ class PlexMediathek extends IPSModuleStrict
         $this->RegisterPropertyInteger('ErrorCategory', 1);
         $this->RegisterPropertyInteger('MessageHours', 24);
 
+        // 2.10: streaming services as libraries (titles from TMDB, played in the app of the service)
+        $this->RegisterPropertyBoolean('StreamNetflix', false);
+        $this->RegisterPropertyBoolean('StreamDisney', false);
+        $this->RegisterPropertyBoolean('StreamPrime', false);
+        $this->RegisterPropertyString('TMDBKey', '');                 // API key (v3) or API read access token
+        $this->RegisterPropertyString('StreamRegion', 'AT');
+        $this->RegisterPropertyInteger('StreamPages', 15);            // pages of 20 titles per library
+        $this->RegisterPropertyBoolean('StreamDirect', false);        // LG: start Netflix titles directly (title ID from Wikidata)
+        $this->RegisterAttributeString('StreamSig', '');
+
         $this->RegisterAttributeString('Sections', '');
         $this->RegisterAttributeString('AltSections', '');
         $this->RegisterAttributeString('AltServerInfo', '');
@@ -180,6 +190,7 @@ class PlexMediathek extends IPSModuleStrict
         $this->WriteAttributeString($this->A('ServerInfo'), '');
         $this->WriteAttributeString('AltSections', '');
         $this->WriteAttributeString('AltServerInfo', '');
+        $this->StreamReset();
 
         $nowPlaying = $this->ReadPropertyBoolean('NowPlayingTile');
         $this->MaintainVariable('NowPlaying', $this->Translate('Now playing'), VARIABLETYPE_STRING, '~HTMLBox', 3, $nowPlaying);
@@ -385,7 +396,7 @@ class PlexMediathek extends IPSModuleStrict
                     $altUsers[] = ['caption' => (string)($u['Name'] ?? '?'), 'value' => (string)($u['Id'] ?? '')];
                 }
             }
-            foreach ($this->Sections(true) as $s) {
+            foreach ($this->ServerSections(true) as $s) {
                 $libraries[] = ['key' => $s['k'], 'title' => $this->Srv() . ': ' . $s['titel'], 'order' => $s['pos'], 'show' => $s['show'], 'locked' => $s['lock']];
             }
             $this->UseServer(0);
@@ -676,6 +687,9 @@ class PlexMediathek extends IPSModuleStrict
             return false;
         }
         try {
+            if ($this->IsStream($RatingKey)) {
+                return $this->StreamPlay($RatingKey);
+            }
             if ($this->JF()) {
                 return $this->JfPlay($RatingKey, $Resume);
             }
@@ -880,8 +894,13 @@ class PlexMediathek extends IPSModuleStrict
             $errors = 0;
             foreach ($this->AltOn() ? [0, 1] : [0] as $srv) {   // both servers, so covers of the second one are not removed
                 $this->UseServer($srv);
-                foreach ($this->Sections() as $s) {
-                    @unlink($this->Dir() . 'list_' . $s['k'] . '.json');
+                foreach ($srv === 0 ? $this->Sections() : $this->ServerSections() as $s) {
+                    $list = $this->Dir() . 'list_' . $s['k'] . '.json';
+                    if (!$this->IsStream($s['k'])) {
+                        @unlink($list);
+                    } elseif (is_file($list)) {
+                        @touch($list, time() - self::STREAM_MAX_AGE - 1);   // keep the old list in case TMDB is not reachable
+                    }
                     foreach ($this->Items($s['k']) as $e) {
                         if ($e['th'] === '') {
                             continue;
@@ -925,7 +944,7 @@ class PlexMediathek extends IPSModuleStrict
         $this->UseServer($Server);
         $file = $this->Dir() . 'list_' . $this->Key($Key) . '.json';
         if (is_file($file)) {
-            @touch($file, time() - self::LIST_MAX_AGE - 1);
+            @touch($file, time() - $this->ListMaxAge($Key) - 1);
         }
         $stale = false;
         $this->Items($this->Key($Key), $stale);
@@ -997,12 +1016,16 @@ class PlexMediathek extends IPSModuleStrict
                 }
                 $stale = false;
                 $items = $this->Items($k, $stale, true);
-                if ($this->ReadPropertyBoolean('GroupCollections')) {
+                if ($this->ReadPropertyBoolean('GroupCollections') && !$this->IsStream($k)) {
                     $items = $this->GroupCollections($k, $items);
                 }
                 echo json_encode($stale ? ['stale' => true, 'items' => $items] : $items, JSON_UNESCAPED_UNICODE);
                 return;
             case 'episodes':
+                if ($this->IsStream($k)) {
+                    echo '[]';
+                    return;
+                }
                 if ($this->JF()) {
                     if ($this->Locked($this->JfLibrary($k)) && !$this->Unlocked()) {
                         echo '{"locked":true}';
@@ -1020,6 +1043,10 @@ class PlexMediathek extends IPSModuleStrict
                 echo json_encode(array_map([$this, 'Entry'], $mc['Metadata'] ?? []), JSON_UNESCAPED_UNICODE);
                 return;
             case 'info':
+                if ($this->IsStream($k)) {
+                    echo json_encode($this->StreamAllowed($k) ? $this->StreamInfo($k) : new stdClass(), JSON_UNESCAPED_UNICODE);
+                    return;
+                }
                 if ($this->JF()) {
                     $m = $this->JfJson('/Users/' . $this->JfUser() . '/Items/' . $k);
                     if ($m === null || ($this->Locked($this->JfLibrary($k)) && !$this->Unlocked())) {
@@ -1068,7 +1095,14 @@ class PlexMediathek extends IPSModuleStrict
                 ], JSON_UNESCAPED_UNICODE);
                 return;
             case 'play':
-                if ($this->JF()) {
+                if ($this->IsStream($k)) {
+                    if (!$this->StreamAllowed($k)) {
+                        echo '{"ok":false,"locked":true}';
+                        return;
+                    }
+                    $mc = [];
+                    $sec = '';
+                } elseif ($this->JF()) {
                     $mc = $k === '' ? null : $this->JfJson('/Users/' . $this->JfUser() . '/Items/' . $k);
                     $sec = $mc === null ? '' : $this->JfLibrary($k);
                 } else {
@@ -1184,9 +1218,12 @@ class PlexMediathek extends IPSModuleStrict
         return $this->JF() ? str_replace('Plex', 'Jellyfin', $this->Translate($text)) : $this->Translate($text);
     }
 
-    /** Item key: digits (Plex) or hex id (Jellyfin). */
+    /** Item key: digits (Plex), hex id (Jellyfin) or streaming key (e.g. stnm603). */
     private function Key(string $k): string
     {
+        if ($this->IsStream($k)) {
+            return $k;
+        }
         return (string)preg_replace('/[^0-9a-fA-F]/', '', $k);
     }
 
@@ -1306,7 +1343,7 @@ class PlexMediathek extends IPSModuleStrict
     /** Library (view id) an item belongs to ('' if unknown). */
     private function JfLibrary(string $id): string
     {
-        $keys = array_column($this->Sections(true), 'k');
+        $keys = array_column($this->ServerSections(true), 'k');
         if (in_array($id, $keys, true)) {
             return $id;
         }
@@ -2336,19 +2373,21 @@ class PlexMediathek extends IPSModuleStrict
             }
             return $apps;
         }
-        $defaults = [
+        foreach (self::TV_APPS[$mode] ?? [] as $n => $id) {
+            $apps[] = ['n' => $n, 'id' => $id];
+        }
+        return $apps;
+    }
+
+    /** App IDs per TV control (PowerMode) */
+    private const TV_APPS = [
             5 => ['Netflix' => 'netflix', 'Prime Video' => 'amazon', 'YouTube' => 'youtube.leanback.v4', 'Disney+' => 'com.disney.disneyplus-prod'],
             6 => ['Netflix' => '3201907018807', 'Prime Video' => '3201910019365', 'YouTube' => '111299001912', 'Disney+' => '3201901017640'],
             7 => ['Netflix' => 'Netflix', 'Prime Video' => 'Prime Video', 'YouTube' => 'YouTube', 'Disney+' => 'Disney+'],
             8 => ['Netflix' => '12', 'Prime Video' => '13', 'YouTube' => '837', 'Disney+' => '291097'],
             9 => ['Netflix' => 'com.netflix.ninja', 'Prime Video' => 'com.amazon.firebat|com.amazon.amazonvideo.livingroom',
                 'YouTube' => 'com.amazon.firetv.youtube|com.google.android.youtube.tv', 'Disney+' => 'com.disney.disneyplus'],
-        ][$mode] ?? [];
-        foreach ($defaults as $n => $id) {
-            $apps[] = ['n' => $n, 'id' => $id];
-        }
-        return $apps;
-    }
+    ];
 
     /** One SSAP call on the LG TV (connect, register, request). */
     private function LGCall(string $uri, ?array $payload = null): ?array
@@ -3183,7 +3222,7 @@ class PlexMediathek extends IPSModuleStrict
                     }
                     $this->WriteAttributeString($this->A('Sections'), (string)json_encode($cache));
                 } elseif (!is_array($cache)) {
-                    return [];
+                    $cache = ['t' => 0, 's' => []];   // streaming services stay usable without the media server
                 }
                 $mc = null;
             } else {
@@ -3198,7 +3237,7 @@ class PlexMediathek extends IPSModuleStrict
                 }
                 $this->WriteAttributeString($this->A('Sections'), (string)json_encode($cache));
             } elseif (!is_array($cache)) {
-                return [];
+                $cache = ['t' => 0, 's' => []];
             }
         }
         $config = [];
@@ -3207,7 +3246,7 @@ class PlexMediathek extends IPSModuleStrict
         }
         $group = $this->ReadPropertyBoolean('GroupLibraries');
         $list = [];
-        foreach ($cache['s'] ?? [] as $i => $s) {
+        foreach (array_merge($cache['s'] ?? [], $this->StreamSections()) as $i => $s) {
             $row = $config[$s['k']] ?? [];
             $s['show'] = (bool)($row['show'] ?? true);
             $s['lock'] = (bool)($row['locked'] ?? false);
@@ -3215,12 +3254,23 @@ class PlexMediathek extends IPSModuleStrict
             $s['gruppe'] = mb_convert_case(mb_strtolower($parts[0]), MB_CASE_TITLE);
             $s['unter'] = isset($parts[1]) ? mb_convert_case(mb_strtolower($parts[1]), MB_CASE_TITLE) : '';
             $s['pos'] = (int)($row['order'] ?? (($s['typ'] === 'show' ? 500 : 0) + $i * 10));
+            if ($this->IsStream($s['k'])) {
+                $s['pos'] = (int)($row['order'] ?? 1000 + $i * 10);
+                $s['gruppe'] = $group ? $s['dienst'] : $s['titel'];
+                $s['unter'] = $group ? $this->Translate($s['typ'] === 'show' ? 'Series' : 'Movies') : '';
+            }
             if ($all || $s['show']) {
                 $list[] = $s;
             }
         }
         usort($list, static fn($a, $b) => [$a['pos'], $a['titel']] <=> [$b['pos'], $b['titel']]);
         return $list;
+    }
+
+    /** Libraries of the media server only (without streaming services). */
+    private function ServerSections(bool $all = false): array
+    {
+        return array_values(array_filter($this->Sections($all), fn($s) => !$this->IsStream($s['k'])));
     }
 
     private function Visible(string $key): bool
@@ -3252,18 +3302,21 @@ class PlexMediathek extends IPSModuleStrict
     private function Items(string $key, bool &$stale = false, bool $quick = false): array
     {
         $file = $this->Dir() . 'list_' . $key . '.json';
-        if (is_file($file) && (time() - filemtime($file) < self::LIST_MAX_AGE || $quick)) {
+        $maxAge = $this->ListMaxAge($key);
+        if (is_file($file) && (time() - filemtime($file) < $maxAge || $quick)) {
             $l = json_decode((string)file_get_contents($file), true);
             if (is_array($l)) {
-                if ($quick && time() - filemtime($file) >= self::LIST_MAX_AGE) {
+                if ($quick && time() - filemtime($file) >= $maxAge) {
                     // tile: answer at once with the last list, refresh in the background (slow server, e.g. while transcoding)
-                    @touch($file, time() - self::LIST_MAX_AGE + 60);
+                    @touch($file, time() - $maxAge + 60);
                     IPS_RunScriptText('PLEXMT_RefreshList(' . $this->InstanceID . ', ' . var_export($key, true) . ', ' . ($this->alt ? 1 : 0) . ');');
                 }
                 return $l;
             }
         }
-        if ($this->JF()) {
+        if ($this->IsStream($key)) {
+            $l = $this->StreamItems($key, is_file($file));
+        } elseif ($this->JF()) {
             $mc = $this->JfJson('/Users/' . $this->JfUser() . '/Items?ParentId=' . $key . '&Recursive=true&IncludeItemTypes=Movie,Series,Video'
                 . '&Fields=' . self::JF_FIELDS . '&EnableImageTypes=Primary,Backdrop&ImageTypeLimit=1', $this->ListTimeout());
             $l = $mc === null ? null : array_map([$this, 'JfEntry'], $mc['Items'] ?? []);
@@ -3404,6 +3457,310 @@ class PlexMediathek extends IPSModuleStrict
         return $e;
     }
 
+    // ------------------------------------------------------------------ Streaming services (2.10)
+
+    private const STREAM_MAX_AGE = 43200;  // s, lists of the streaming services
+    private const TMDB = 'https://api.themoviedb.org/3';
+    private const TMDB_IMG = 'https://image.tmdb.org/t/p/';
+    private const WIKIDATA = 'https://query.wikidata.org/sparql';
+    /** letter in the key => property, name (= name in TV_APPS), names at TMDB, provider IDs if the list is not available */
+    private const STREAMS = [
+        'n' => ['StreamNetflix', 'Netflix', '/^Netflix\b/i', [8]],
+        'd' => ['StreamDisney', 'Disney+', '/^Disney (Plus|\+)/i', [337]],
+        'p' => ['StreamPrime', 'Prime Video', '/^Amazon Prime Video( with Ads)?$/i', [9, 119]],
+    ];
+
+    /** Key of a streaming library (stnm = Netflix movies, stds = Disney+ series …) or of a title in it (stnm603). */
+    private function IsStream(string $k): bool
+    {
+        return preg_match('/^st[ndp][ms]\d{0,10}$/D', $k) === 1;
+    }
+
+    private function ListMaxAge(string $key): int
+    {
+        return $this->IsStream($key) ? self::STREAM_MAX_AGE : self::LIST_MAX_AGE;
+    }
+
+    /** @return list<array{k:string,typ:string,titel:string,dienst:string}> */
+    private function StreamSections(): array
+    {
+        $l = [];
+        if (trim($this->ReadPropertyString('TMDBKey')) === '') {
+            return $l;
+        }
+        foreach (self::STREAMS as $c => [$prop, $name]) {
+            if ($this->ReadPropertyBoolean($prop)) {
+                $l[] = ['k' => 'st' . $c . 'm', 'typ' => 'movie', 'titel' => $name . ' ' . $this->Translate('Movies'), 'dienst' => $name];
+                $l[] = ['k' => 'st' . $c . 's', 'typ' => 'show', 'titel' => $name . ' ' . $this->Translate('Series'), 'dienst' => $name];
+            }
+        }
+        return $l;
+    }
+
+    /** Title of a visible library that is not locked (or unlocked with the PIN). Services switched off are never allowed. */
+    private function StreamAllowed(string $k): bool
+    {
+        $sec = substr($k, 0, 4);
+        return strlen($k) > 4 && $this->Visible($sec) && (!$this->Locked($sec) || $this->Unlocked());
+    }
+
+    /** Removes cached lists after a change of region, number of titles or key. */
+    private function StreamReset(): void
+    {
+        $sig = md5($this->ReadPropertyString('StreamRegion') . '|' . $this->ReadPropertyInteger('StreamPages') . '|' . $this->ReadPropertyString('TMDBKey'));
+        if ($this->ReadAttributeString('StreamSig') === $sig) {
+            return;
+        }
+        foreach (array_merge(glob($this->Dir() . 'list_st*.json') ?: [], glob($this->Dir() . 'tmdb_*.json') ?: []) as $f) {
+            @unlink($f);
+        }
+        $this->WriteAttributeString('StreamSig', $sig);
+    }
+
+    private function StreamRegion(): string
+    {
+        $r = strtoupper(trim($this->ReadPropertyString('StreamRegion')));
+        return preg_match('/^[A-Z]{2}$/', $r) ? $r : 'AT';
+    }
+
+    /** TMDB request; accepts the API key (v3) and the API read access token. The key never appears in the debug output. */
+    private function Tmdb(string $path, array $query = [], ?int &$code = null): ?array
+    {
+        $key = trim($this->ReadPropertyString('TMDBKey'));
+        $head = ['Accept: application/json'];
+        if (preg_match('/^[0-9a-f]{32}$/i', $key)) {
+            $query['api_key'] = $key;
+        } else {
+            $head[] = 'Authorization: Bearer ' . preg_replace('/[^A-Za-z0-9._-]/', '', $key);
+        }
+        [$code, $b] = $this->Http('GET', self::TMDB . $path . '?' . http_build_query($query), '', $head, 8);
+        $d = $code === 200 ? json_decode($b, true) : null;
+        if (!is_array($d)) {
+            $this->SendDebug('TMDB', $path . ' -> HTTP ' . $code, 0);
+            return null;
+        }
+        return $d;
+    }
+
+    private function StreamLanguage(): string
+    {
+        $l = function_exists('IPS_GetSystemLanguage') ? str_replace('_', '-', (string)IPS_GetSystemLanguage()) : '';
+        return preg_match('/^[a-z]{2}(-[A-Z]{2})?$/', $l) ? $l : 'de-DE';
+    }
+
+    /** Genre names and provider IDs of the region, cached for 7 days. $type: movie or tv */
+    private function StreamMeta(string $type): array
+    {
+        $file = $this->Dir() . 'tmdb_' . $type . '.json';
+        $old = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
+        if (is_array($old) && time() - filemtime($file) < 7 * 86400) {
+            return $old;
+        }
+        $g = $this->Tmdb('/genre/' . $type . '/list', ['language' => $this->StreamLanguage()]);
+        $p = $this->Tmdb('/watch/providers/' . $type, ['watch_region' => $this->StreamRegion()]);
+        if ($g === null || $p === null) {
+            return is_array($old) ? $old : ['g' => [], 'p' => []];
+        }
+        $d = ['g' => [], 'p' => []];
+        foreach ($g['genres'] ?? [] as $x) {
+            $d['g'][(int)$x['id']] = (string)$x['name'];
+        }
+        foreach ($p['results'] ?? [] as $x) {
+            foreach (self::STREAMS as $c => [, , $rx]) {
+                if (preg_match($rx, (string)($x['provider_name'] ?? ''))) {
+                    $d['p'][$c][] = (int)$x['provider_id'];
+                }
+            }
+        }
+        file_put_contents($file, json_encode($d, JSON_UNESCAPED_UNICODE));
+        return $d;
+    }
+
+    /** The most popular titles of a service in the region; null if TMDB is not reachable. */
+    private function StreamItems(string $key, bool $haveOld): ?array
+    {
+        $tv = $key[3] === 's';
+        $type = $tv ? 'tv' : 'movie';
+        $meta = $this->StreamMeta($type);
+        $ids = $meta['p'][$key[2]] ?? self::STREAMS[$key[2]][3];
+        $l = [];
+        $pages = max(1, min(50, $this->ReadPropertyInteger('StreamPages')));
+        for ($p = 1; $p <= $pages; $p++) {
+            $d = $this->Tmdb('/discover/' . $type, ['language' => $this->StreamLanguage(), 'watch_region' => $this->StreamRegion(),
+                'with_watch_providers' => implode('|', $ids), 'with_watch_monetization_types' => 'flatrate|ads',
+                'include_adult' => 'false', 'sort_by' => 'popularity.desc', 'page' => $p]);
+            if ($d === null) {
+                if ($p === 1 || $haveOld) {
+                    return null;   // Items() keeps the last list
+                }
+                break;
+            }
+            foreach ($d['results'] ?? [] as $m) {
+                $l[$key . (int)$m['id']] = $this->StreamEntry($key, $m, $meta['g']);   // a title can move to the next page meanwhile
+            }
+            if ($p >= (int)($d['total_pages'] ?? 0)) {
+                break;
+            }
+        }
+        return array_values($l);
+    }
+
+    private function StreamEntry(string $key, array $m, array $genres): array
+    {
+        $img = static fn($p) => is_string($p) && preg_match('#^/[A-Za-z0-9]+\.(jpg|png)$#D', $p) ? 'tm' . $p : '';
+        $date = (string)($m['release_date'] ?? ($m['first_air_date'] ?? ''));
+        return [
+            'k'   => $key . (int)$m['id'],
+            'typ' => $key[3] === 's' ? 'show' : 'movie',
+            'sd'  => self::STREAMS[$key[2]][1],
+            't'   => (string)($m['title'] ?? ($m['name'] ?? '')),
+            'ot'  => (string)($m['original_title'] ?? ($m['original_name'] ?? '')),
+            'y'   => (int)substr($date, 0, 4),
+            'd'   => 0,
+            'fsk' => null,
+            's'   => mb_substr((string)($m['overview'] ?? ''), 0, 900),
+            'th'  => $img($m['poster_path'] ?? null),
+            'ar'  => $img($m['backdrop_path'] ?? null),
+            'v'   => 0,
+            'o'   => 0,
+            'a'   => $date === '' ? 0 : (int)strtotime($date),   // "Newest" = release date
+            'r'   => ($m['vote_count'] ?? 0) > 0 ? round((float)($m['vote_average'] ?? 0), 1) : null,
+            'g'   => array_values(array_filter(array_map(static fn($g) => (string)($genres[$g] ?? ''), (array)($m['genre_ids'] ?? [])))),
+        ];
+    }
+
+    /** Details of a title for the detail window. */
+    private function StreamInfo(string $k): array
+    {
+        $tv = $k[3] === 's';
+        $m = $this->Tmdb(($tv ? '/tv/' : '/movie/') . substr($k, 4), ['language' => $this->StreamLanguage(),
+            'append_to_response' => $tv ? 'credits,content_ratings' : 'credits,release_dates']);
+        if ($m === null) {
+            return [];
+        }
+        $fsk = null;
+        foreach (($tv ? $m['content_ratings']['results'] ?? [] : $m['release_dates']['results'] ?? []) as $r) {
+            if (($r['iso_3166_1'] ?? '') !== 'DE') {
+                continue;
+            }
+            foreach ($tv ? [(string)($r['rating'] ?? '')] : array_column($r['release_dates'] ?? [], 'certification') as $c) {
+                if ($fsk === null && preg_match('/^\d{1,2}$/', (string)$c)) {
+                    $fsk = (int)$c;
+                }
+            }
+        }
+        $names = static fn(array $l, int $n) => array_slice(array_values(array_map(static fn($x) => (string)($x['name'] ?? ''), $l)), 0, $n);
+        $id = $this->StreamTitleID($k);
+        return [
+            'genre' => $names($m['genres'] ?? [], 4),
+            'director' => $tv ? $names($m['created_by'] ?? [], 2) : $names(array_filter($m['credits']['crew'] ?? [], static fn($x) => ($x['job'] ?? '') === 'Director'), 2),
+            'cast' => $names($m['credits']['cast'] ?? [], 6), 'tagline' => (string)($m['tagline'] ?? ''), 'res' => '', 'audio' => '', 'ch' => 0,
+            'd' => (int)($m['runtime'] ?? 0), 'fsk' => $fsk, 'st' => (int)($m['number_of_seasons'] ?? 0), 'n' => (int)($m['number_of_episodes'] ?? 0),
+            'direct' => $id !== '',
+        ];
+    }
+
+    /**
+     * Netflix title ID from Wikidata ('' if unknown or not usable). Only for LG built in and only with the option switched on:
+     * Prime Video needs an internal ID that is not public, for Disney+ no working format is known – there only the app is opened.
+     */
+    private function StreamTitleID(string $k): string
+    {
+        if ($k[2] !== 'n' || !$this->ReadPropertyBoolean('StreamDirect') || $this->ReadPropertyInteger('PowerMode') !== 5) {
+            return '';
+        }
+        $file = $this->Dir() . 'tmdb_ids.json';
+        $ids = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
+        $ids = is_array($ids) ? $ids : [];
+        if (isset($ids[$k]) && time() - (int)$ids[$k][1] < 30 * 86400) {
+            return (string)$ids[$k][0];
+        }
+        $q = 'SELECT ?n WHERE { ?i wdt:' . ($k[3] === 's' ? 'P4983' : 'P4947') . ' "' . (int)substr($k, 4) . '"; wdt:P1874 ?n } LIMIT 1';
+        [$c, $b] = $this->Http('GET', self::WIKIDATA . '?' . http_build_query(['query' => $q, 'format' => 'json']), '',
+            ['Accept: application/sparql-results+json', 'User-Agent: IPSymcon-PlexMediathek/2.10'], 6);
+        $d = $c === 200 ? json_decode($b, true) : null;
+        if (!is_array($d)) {
+            $this->SendDebug('Wikidata', 'HTTP ' . $c, 0);
+            return '';
+        }
+        $id = (string)($d['results']['bindings'][0]['n']['value'] ?? '');
+        $id = ctype_digit($id) ? $id : '';
+        $ids[$k] = [$id, time()];
+        file_put_contents($file, json_encode($ids), LOCK_EX);
+        return $id;
+    }
+
+    /** Opens the app of the service on the TV (switches the TV on first), Netflix on LG optionally with the title. */
+    private function StreamPlay(string $k): bool
+    {
+        $name = self::STREAMS[$k[2]][1];
+        $mode = $this->ReadPropertyInteger('PowerMode');
+        $app = self::TV_APPS[$mode][$name] ?? '';
+        if (strlen($k) < 5 || !in_array(substr($k, 0, 4), array_column($this->StreamSections(), 'k'), true)) {
+            return false;
+        }
+        if ($app === '') {
+            $this->State(sprintf($this->Translate('%s needs the built-in TV control (LG, Samsung, Sony, Roku, Fire TV)'), $name), false);
+            return false;
+        }
+        $id = $this->StreamTitleID($k);
+        $this->State(sprintf($this->Translate('Opening %s …'), $name), true);
+        $ok = $this->StreamLaunch($app, $id);
+        if (!$ok) {
+            $this->State(sprintf($this->Translate('Switching on TV … (%s)'), $name), true);
+            $wait = max(10, $this->ReadPropertyInteger('WaitTime'));
+            for ($i = 0; $i < $wait && !$ok; $i += 3) {
+                if ($i % 9 === 0) {
+                    $this->TVWake();
+                }
+                sleep(3);
+                $ok = $this->StreamLaunch($app, $id);
+            }
+        }
+        if (!$ok) {
+            $text = sprintf($this->Translate('%s could not be opened (TV off or app not installed)'), $name);
+            $this->State($text, false);
+            $this->Message($text);
+            return false;
+        }
+        $this->SonosTV();
+        $this->State(sprintf($this->Translate('%s opened on TV'), $name), false);
+        return true;
+    }
+
+    private function StreamLaunch(string $app, string $titleID): bool
+    {
+        if ($titleID === '') {
+            return $this->RemoteApp($app);
+        }
+        $r = $this->LGCall('ssap://system.launcher/launch', ['id' => $app, 'contentId' => 'm=https://www.netflix.com/watch/' . $titleID]);
+        return $r !== null && ($r['returnValue'] ?? true) !== false;
+    }
+
+    /** Form button: checks the TMDB key and shows the number of titles per service. */
+    public function TestStreaming(): string
+    {
+        if (trim($this->ReadPropertyString('TMDBKey')) === '') {
+            return $this->Translate('Please enter the TMDB API key and apply.');
+        }
+        $code = 0;
+        if ($this->Tmdb('/configuration', [], $code) === null) {
+            return $code === 401 ? $this->Translate('TMDB: API key wrong.') : sprintf($this->Translate('TMDB not reachable (HTTP %d).'), $code);
+        }
+        $lines = [$this->Translate('TMDB: connection ok.')];
+        foreach ($this->StreamSections() as $s) {
+            $type = $s['typ'] === 'show' ? 'tv' : 'movie';
+            $ids = $this->StreamMeta($type)['p'][$s['k'][2]] ?? self::STREAMS[$s['k'][2]][3];
+            $d = $this->Tmdb('/discover/' . $type, ['watch_region' => $this->StreamRegion(), 'with_watch_providers' => implode('|', $ids),
+                'with_watch_monetization_types' => 'flatrate|ads', 'include_adult' => 'false']);
+            $lines[] = '  ' . $s['titel'] . ': ' . ($d === null ? '?' : (string)(int)($d['total_results'] ?? 0)) . ' ' . $this->Translate('titles') . ' (' . $this->StreamRegion() . ')';
+        }
+        if (count($lines) === 1) {
+            $lines[] = $this->Translate('No streaming service is switched on.');
+        }
+        return implode("\n", $lines);
+    }
+
     // ------------------------------------------------------------------ Covers
 
     /**
@@ -3422,7 +3779,8 @@ class PlexMediathek extends IPSModuleStrict
     private function Cover(string $path, bool $large): string
     {
         $jf = preg_match('#^jf/([0-9a-f]{32})/(Primary|Backdrop)/([0-9a-f]+)$#', $path, $jm) === 1;
-        if (!$jf && !preg_match('#^/library/metadata/\d+/(thumb|art)/\d+$#', $path)) {
+        $tm = preg_match('#^tm/[A-Za-z0-9]+\.(jpg|png)$#D', $path) === 1 && $this->StreamSections() !== [];
+        if (!$jf && !$tm && !preg_match('#^/library/metadata/\d+/(thumb|art)/\d+$#', $path)) {
             return '';
         }
         $file = $this->Dir() . ($large ? 'g_' : 'c_') . md5($path) . '.jpg';
@@ -3432,7 +3790,9 @@ class PlexMediathek extends IPSModuleStrict
             }
             return $file;
         }
-        if ($jf) {
+        if ($tm) {
+            [$c, $b] = $this->Http('GET', self::TMDB_IMG . ($large ? 'w1280/' : 'w342/') . substr($path, 3), '', [], 15);
+        } elseif ($jf) {
             [$c, $b] = $this->JfReq('/Items/' . $jm[1] . '/Images/' . $jm[2] . '?tag=' . $jm[3] . '&quality=85&'
                 . ($large ? 'maxWidth=1280&maxHeight=720' : 'fillWidth=240&fillHeight=360'), 'GET', 15);
         } else {
@@ -3570,7 +3930,7 @@ class PlexMediathek extends IPSModuleStrict
         if ($this->JF()) {
             // Same shape as Plex "recentlyAdded": newest items of each visible, not protected library
             $mc = ['Metadata' => []];
-            foreach ($this->Sections() as $s) {
+            foreach ($this->ServerSections() as $s) {
                 if ($s['lock']) {
                     continue;
                 }
@@ -4399,7 +4759,7 @@ class PlexMediathek extends IPSModuleStrict
         }
         $this->UseServer(0);
         $all = [];
-        foreach ($this->Sections() as $sec) {
+        foreach ($this->ServerSections() as $sec) {
             if ($sec['lock']) {
                 continue;
             }
@@ -5122,7 +5482,8 @@ class PlexMediathek extends IPSModuleStrict
             'No episodes', 'Loading episodes …', 'Command not received (Plex app open?)', 'TV on', 'TV off', 'Ready', 'Lock again',
             'Library on %s with %s', 'Pause', 'Stop', 'Continue playback', 'server not responding – last list',
             'Covers', 'Small covers', 'Large covers', 'List', 'Shelves', 'Continue watching', 'Recently added', 'All titles',
-            'Page %d / %d', 'Previous page', 'Next page', 'Duration', 'Playing on %s', 'Paused', 'Ends at %s', 'Not yet watched', '%s left'];
+            'Page %d / %d', 'Previous page', 'Next page', 'Duration', 'Playing on %s', 'Paused', 'Ends at %s', 'Not yet watched', '%s left',
+            'Open %s on TV', 'Start in %s', 'The app opens – please search for the title there.', 'Titles: TMDB · availability: JustWatch', 'TMDB not reachable or API key wrong'];
         $l = [];
         foreach ($words as $w) {
             $l[$w] = $this->TS($w);

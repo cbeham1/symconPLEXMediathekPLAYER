@@ -143,6 +143,23 @@ Hohe „Jetzt läuft“-Kacheln zeigen ein kleines Poster oben links, größere 
 
 ![Sammlungsfenster (Beispieldaten)](docs/sammlung-fenster.png)
 
+## Streaming-Dienste: Netflix, Disney+, Prime Video (ab 2.10)
+
+Unter **Streaming-Dienste** lassen sich Netflix, Disney+ und Prime Video einzeln einschalten (Standard aus). Jeder Dienst erscheint als eigene
+Gruppe mit **Filme** und **Serien**: die beliebtesten Titel im gewählten Land mit Cover, Suche, Genre, Sortierung und Detailfenster.
+
+1. Kostenlosen **TMDB-API-Schlüssel** holen: themoviedb.org › Einstellungen › API (API-Schlüssel oder API-Lesezugriffstoken).
+2. Schlüssel eintragen, Dienste und Land wählen, übernehmen, **„Streaming-Dienste testen“**.
+3. Reihenfolge und PIN-Schutz: Formular neu öffnen › **Bibliotheken und PIN**. Die PIN schützt nur die Kachel, nicht die App am Fernseher.
+
+- **Abspielen** schaltet den Fernseher ein und öffnet die App des Dienstes (eingebaute TV-Steuerung nötig); den Titel dort suchen.
+- **Netflix-Titel direkt starten** (LG eingebaut, experimentell, Standard aus): Die Titel-ID kommt von Wikidata; ohne ID öffnet nur die App.
+- Die Suche umfasst nur die geladenen Titel (Standard 300 je Bibliothek, höchstens 1000). Die Listen werden alle 12 Stunden erneuert.
+- Merklisten, „Weiterschauen“ und Gesehen-Status der Dienste sind nicht verfügbar.
+
+Titel und Bilder: [TMDB](https://www.themoviedb.org) · Verfügbarkeit: [JustWatch](https://www.justwatch.com). This product uses the TMDB API but is not
+endorsed or certified by TMDB. Der TMDB-Schlüssel ist nur für nicht-kommerzielle Nutzung kostenlos.
+
 ## Verlauf und Fernsehzeit Kinder (ab 2.0)
 
 Unter **Verlauf und Fernsehzeit Kinder** einschalten. Die Instanz zeichnet dann alle 15 s auf, was am Fernseher läuft:
@@ -276,6 +293,7 @@ Skripte zum Einschalten bzw. App-Starten bekommen `$_IPS['ACTION']` (`PowerOn` /
 | `PLEXMT_Diagnose(int $id)` | Player-Diagnose ohne Token: Player am Server, Geräte des Plex-Kontos (provides, online, lokale Adresse), Steuerweg |
 | `PLEXMT_PairTV(int $id)` | LG webOS eingebaut: mit dem TV koppeln (am TV bestätigen) |
 | `PLEXMT_TestTV(int $id)` | LG webOS eingebaut: Verbindung prüfen, App im Vordergrund |
+| `PLEXMT_TestStreaming(int $id)` | Prüft den TMDB-Schlüssel und zeigt die Anzahl der Titel je Streaming-Dienst |
 | `PLEXMT_ShowMessage(int $id, string $Text)` | LG eingebaut: Einblendung am Fernseher (true = angezeigt) |
 | `PLEXMT_UpdateTV(int $id)` | TV-Statusvariablen sofort aktualisieren |
 | `PLEXMT_GetAnnouncement(int $id, string $Context)` | Durchsage-Schnittstelle v1 (JSON `{"version":1,"source",…,"items":[{"topic","text","severity","reason"}]}`) |

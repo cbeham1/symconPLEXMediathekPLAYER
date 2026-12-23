@@ -268,7 +268,7 @@ var gruppen=[];SEK.forEach(function(s){if(gruppen.indexOf(s.gruppe)<0)gruppen.pu
 var gAkt=LS.get(P+'g'),sAkt=LS.get(P+'s');if(gruppen.indexOf(gAkt)<0)gAkt=gruppen[0];
 var KURZ={'Dokumentationen':'Dokus','Documentaries':'Docs'};
 function icon(g){var n=g.toLowerCase(),s=SEK.filter(function(x){return x.gruppe==g})[0];
- if(/doku|docu/.test(n))return '🌍';if(/video|clip/.test(n))return '📹';if(/serie|show|tv/.test(n))return '📺';return s&&s.typ=='show'?'📺':'🎬'}
+ if(s&&/^st/.test(s.k))return '🍿';if(/doku|docu/.test(n))return '🌍';if(/video|clip/.test(n))return '📹';if(/serie|show|tv/.test(n))return '📺';return s&&s.typ=='show'?'📺':'🎬'}
 function kopf(){var g=document.getElementById('gr'),u=document.getElementById('un');
  g.innerHTML=gruppen.map(function(x){return '<span class="b'+(x==gAkt?' an':'')+'" data-g="'+e(x)+'"><span class="ic">'+icon(x)+'</span>'+e(KURZ[x]||x)+'</span>'}).join('');
  var subs=SEK.filter(function(s){return s.gruppe==gAkt});
@@ -316,7 +316,7 @@ function laden(){if(!sAkt)return;var r=document.getElementById('ras');
  r.innerHTML='<div class="leer">'+e(T('Loading …'))+'</div>';
  get('a=list&k='+sAkt,function(d){if(d&&d.locked){TOK='';kopf();gesperrt();pin(laden);return}
   alt=!!(d&&d.stale);if(alt)d=d.items;
-  daten=d||[];SAMM=null;genres();if(!d||(alt&&!daten.length)){document.getElementById('anz').textContent='';r.innerHTML='<div class="leer">'+e(T('Plex not reachable'))+'</div>'}else zeigen()})}
+  daten=d||[];SAMM=null;genres();if(!d||(alt&&!daten.length)){document.getElementById('anz').textContent='';r.innerHTML='<div class="leer">'+e(T(/^st/.test(sAkt)?'TMDB not reachable or API key wrong':'Plex not reachable'))+'</div>'}else zeigen()})}
 var alt=false;
 function zeigen(){var q=document.getElementById('such').value.toLowerCase().trim(),so=document.getElementById('sort').value;
  // 2.9.0: inside a collection only its films are shown
@@ -355,11 +355,11 @@ function karte(x){if(x.typ=='coll')return sammKarte(x);var gs=x.typ=='show'?(x.n
  if(x.typ!='show'&&x.o>0&&x.d)pr='<div class="bar"><i style="width:'+Math.min(100,x.o/600/x.d)+'%"></i></div>';
  if(x.typ=='show'&&x.nv>0&&x.nv<x.n)pr='<div class="bar"><i style="width:'+(100*x.nv/x.n)+'%"></i></div>';
  return '<div class="k" data-k="'+x.k+'"><img loading="lazy" src="'+(bild(x.th)||LEER)+'" onerror="ohne(this)" alt="">'+pr+(gs?'<span class="gs">✓</span>':'')
- +'<div class="ti">'+e(x.t)+'</div><div class="un">'+(x.y||'')+(x.typ=='show'?' · '+x.st+' '+e(T(x.st==1?'Season':'Seasons')):'')+'</div></div>'}
+ +'<div class="ti">'+e(x.t)+'</div><div class="un">'+(x.y||'')+(x.typ=='show'&&!x.sd?' · '+x.st+' '+e(T(x.st==1?'Season':'Seasons')):'')+'</div></div>'}
 function zeile(x){if(x.typ=='coll')return '<div class="li-z k" data-k="'+x.k+'"><img loading="lazy" src="'+(bild(x.th)||LEER)+'" onerror="ohne(this)" alt=""><div class="t"><div>'+e(sammName(x))+'</div><small>'
   +e(T('%d films').replace('%d',x.n))+(x.nv?' · '+x.nv+'/'+x.n+' ✓':'')+'</small></div><span class="c">'+(x.y||'')+'</span><span class="c d"></span><span class="c r"></span><span></span><span class="go">▤</span></div>';
  var gs=x.typ=='show'?(x.n&&x.nv>=x.n):x.v>0,info='';
- if(x.typ!='show'&&x.o>0&&x.d)info=T('at')+' '+zeit(x.o);else if(x.typ=='show')info=x.st+' '+T(x.st==1?'Season':'Seasons')+(x.nv>0&&x.nv<x.n?' · '+x.nv+'/'+x.n:'');else if(gs)info='✓ '+T('watched');
+ if(x.typ!='show'&&x.o>0&&x.d)info=T('at')+' '+zeit(x.o);else if(x.sd)info=x.sd;else if(x.typ=='show')info=x.st+' '+T(x.st==1?'Season':'Seasons')+(x.nv>0&&x.nv<x.n?' · '+x.nv+'/'+x.n:'');else if(gs)info='✓ '+T('watched');
  var dur=x.typ=='show'?(x.n?x.n+' '+T('Episodes'):''):(x.d?zeit(x.d*60000):'');
  return '<div class="li-z k" data-k="'+x.k+'"><img loading="lazy" src="'+(bild(x.th)||LEER)+'" onerror="ohne(this)" alt=""><div class="t"><div>'+e(x.t)+'</div><small>'+e(info)+'</small></div>'
  +'<span class="c">'+(x.y||'')+'</span><span class="c d">'+e(dur)+'</span><span class="c r">'+(x.r?'★ '+x.r:'')+'</span>'
@@ -442,14 +442,15 @@ function zu(){document.getElementById('ov').classList.remove('an')}
 function fskFarbe(a){return a<=0?'#e6e6e6':a<=6?'#ffd200':a<=12?'#36b24a':a<=16?'#2f8ee0':'#e5413a'}
 function knopf(k,f,txt,zw){return '<button class="play'+(zw?' zw':'')+'" onclick="spiel(\''+k+'\','+f+')">'+txt+'</button>'}
 function detail(x){var ch=[];if(x.y)ch.push('<span>'+x.y+'</span>');
- if(x.typ=='show')ch.push('<span>'+x.st+' '+e(T(x.st==1?'Season':'Seasons'))+' · '+x.n+' '+e(T('Episodes'))+'</span>');else if(x.d)ch.push('<span>'+zeit(x.d*60000)+'</span>');
+ if(x.typ=='show'&&!x.sd)ch.push('<span>'+x.st+' '+e(T(x.st==1?'Season':'Seasons'))+' · '+x.n+' '+e(T('Episodes'))+'</span>');else if(x.d)ch.push('<span>'+zeit(x.d*60000)+'</span>');
  if(x.fsk!=null)ch.push('<span class="fsk" style="background:'+fskFarbe(x.fsk)+'">FSK '+x.fsk+'</span>');
  if(x.r)ch.push('<span class="st">★ '+x.r+'</span>');
  if(x.typ!='show'&&x.v)ch.push('<span>✓ '+e(T('watched'))+'</span>');
  var h='<span class="x" onclick="zu()">✕</span><div class="hero" id="hero"><img class="po" src="'+(bild(x.th)||LEER)+'" onerror="ohne(this)" alt=""><div class="hi"><h2>'+e(x.t)+'</h2>'
   +(x.ot&&x.ot!=x.t?'<div class="ot">'+e(x.ot)+'</div>':'')+'<div class="chips" id="chips">'+ch.join('')+'</div><div class="tagl" id="tagl"></div>'
   +'<div class="sum">'+e(x.s)+'</div><div class="cr" id="cr"></div><div class="knopf" id="knopf">';
- if(x.typ=='show')h+='</div></div></div><div class="fl" id="fl"><div class="leer">'+e(T('Loading episodes …'))+'</div></div>';
+ if(x.sd)h+=knopf(x.k,0,'▶ '+e(T('Open %s on TV').replace('%s',x.sd)))+'</div><div class="cr" id="sdh">'+e(T('The app opens – please search for the title there.'))+'</div><div class="cr" style="font-size:12px;opacity:.75">'+e(T('Titles: TMDB · availability: JustWatch'))+'<br>This product uses the TMDB API but is not endorsed or certified by TMDB.</div></div></div>';
+ else if(x.typ=='show')h+='</div></div></div><div class="fl" id="fl"><div class="leer">'+e(T('Loading episodes …'))+'</div></div>';
  else h+=(x.o>0?knopf(x.k,1,'▶ '+e(T('Resume')))+knopf(x.k,0,'↺ '+e(T('From the start')),1):knopf(x.k,0,'▶ '+e(T('Play on TV'))))+'</div>'
   +(x.o>0&&x.d?'<div class="pf"><i style="width:'+Math.min(100,x.o/600/x.d)+'%"></i></div><div class="cr" style="margin-top:6px">'+e(T('at'))+' '+zeit(x.o)+' · '+e(T('remaining'))+' '+zeit(Math.max(0,x.d*60000-x.o))+'</div>':'')
   +'</div></div>';
@@ -459,10 +460,13 @@ function detail(x){var ch=[];if(x.y)ch.push('<span>'+x.y+'</span>');
   if(i.tagline)document.getElementById('tagl').textContent=i.tagline;
   var c=[];if(i.genre&&i.genre.length)c.push('<b>'+e(T('Genre'))+'</b>&nbsp; '+e(i.genre.join(', ')));if(i.director&&i.director.length)c.push('<b>'+e(T('Director'))+'</b>&nbsp; '+e(i.director.join(', ')));
   if(i.cast&&i.cast.length)c.push('<b>'+e(T('Starring'))+'</b>&nbsp; '+e(i.cast.join(', ')));cr.innerHTML=c.join('<br>');
+  if(x.sd){var sc='';if(i.st)sc+='<span>'+i.st+' '+e(T(i.st==1?'Season':'Seasons'))+' · '+i.n+' '+e(T('Episodes'))+'</span>';if(i.d)sc+='<span>'+zeit(i.d*60000)+'</span>';
+   if(i.fsk!=null)sc+='<span class="fsk" style="background:'+fskFarbe(i.fsk)+'">FSK '+i.fsk+'</span>';document.getElementById('chips').insertAdjacentHTML('beforeend',sc);
+   if(i.direct){document.querySelector('#knopf .play').textContent='▶ '+T('Start in %s').replace('%s',x.sd);document.getElementById('sdh').style.display='none'}}
   var cp=document.getElementById('chips'),a=String(i.res||'').toLowerCase(),k={2:'Stereo',6:'5.1',8:'7.1'}[i.ch];
   if(a)cp.insertAdjacentHTML('beforeend','<span>'+(a=='4k'?'4K':/^[0-9]+$/.test(a)?a+'p':e(a.toUpperCase()))+'</span>');
   if(i.audio)cp.insertAdjacentHTML('beforeend','<span>'+e(String(i.audio).toUpperCase())+(k?' '+k:'')+'</span>')});
- if(x.typ=='show')get('a=episodes&k='+x.k,function(f){if(f&&f.locked){TOK='';kopf();pin(function(){detail(x)});return}folgen(f||[])})}
+ if(x.typ=='show'&&!x.sd)get('a=episodes&k='+x.k,function(f){if(f&&f.locked){TOK='';kopf();pin(function(){detail(x)});return}folgen(f||[])})}
 function folgen(f){var fl=document.getElementById('fl');if(!fl)return;if(!f.length){fl.innerHTML='<div class="leer">'+e(T('No episodes'))+'</div>';return}
  var nx=f.filter(function(x){return x.o>0})[0]||f.filter(function(x){return !x.v})[0];
  if(nx)document.getElementById('knopf').innerHTML=knopf(nx.k,nx.o>0?1:0,'▶ '+e(T(nx.o>0||f.some(function(x){return x.v})?'Continue':'Play'))+' S'+nx.se+' E'+nx.ep);
