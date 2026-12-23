@@ -143,6 +143,13 @@ Hohe „Jetzt läuft“-Kacheln zeigen ein kleines Poster oben links, größere 
 
 ![Sammlungsfenster (Beispieldaten)](docs/sammlung-fenster.png)
 
+**Filterleiste und Icons (ab 2.10):** einheitliche Linien-Icons; auf breiten Bildschirmen steht die Filterleiste in einer Zeile, die Titelanzahl
+unten neben der Seitenzahl, und die Cover nutzen die freie Höhe.
+
+![Mediathek mit Filterleiste in einer Zeile (Beispieldaten)](docs/leiste.png)
+
+*Beispieldaten. Poster: Big Buck Bunny, Sintel, Tears of Steel (CC BY 3.0), Cosmos Laundromat, Spring (CC BY 4.0) © Blender Foundation; übrige gemeinfrei, alle über Wikimedia Commons.*
+
 ## Streaming-Dienste: Netflix, Disney+, Prime Video (ab 2.10)
 
 Unter **Streaming-Dienste** lassen sich Netflix, Disney+ und Prime Video einzeln einschalten (Standard aus). Jeder Dienst erscheint als eigene
@@ -156,6 +163,8 @@ Gruppe mit **Filme** und **Serien**: die beliebtesten Titel im gewählten Land m
 - **Netflix-Titel direkt starten** (LG eingebaut, experimentell, Standard aus): Die Titel-ID kommt von Wikidata; ohne ID öffnet nur die App.
 - Die Suche umfasst nur die geladenen Titel (Standard 300 je Bibliothek, höchstens 1000). Die Listen werden alle 12 Stunden erneuert.
 - Merklisten, „Weiterschauen“ und Gesehen-Status der Dienste sind nicht verfügbar.
+
+<img src="docs/tmdb.svg" alt="TMDB" width="140">
 
 Titel und Bilder: [TMDB](https://www.themoviedb.org) · Verfügbarkeit: [JustWatch](https://www.justwatch.com). This product uses the TMDB API but is not
 endorsed or certified by TMDB. Der TMDB-Schlüssel ist nur für nicht-kommerzielle Nutzung kostenlos.

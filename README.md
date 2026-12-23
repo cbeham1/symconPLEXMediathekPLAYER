@@ -132,6 +132,13 @@ Tall “Now playing” tiles show a small poster at the top left, larger fonts a
 
 ![Collection window (example data)](docs/sammlung-fenster.png)
 
+**Filter bar and icons (from 2.10):** consistent line icons; on wide screens the filter bar fits into one line, the number of titles is shown
+next to the page number, and the covers use the free height.
+
+![Library with one-line filter bar (sample data)](docs/leiste.png)
+
+*Sample data. Posters: Big Buck Bunny, Sintel, Tears of Steel (CC BY 3.0), Cosmos Laundromat, Spring (CC BY 4.0) © Blender Foundation; others public domain, all via Wikimedia Commons.*
+
 ## Streaming services: Netflix, Disney+, Prime Video (from 2.10)
 
 Under **Streaming services** Netflix, Disney+ and Prime Video can be switched on one by one (default off). Each service appears as its own group
@@ -145,6 +152,8 @@ with **Movies** and **Series**: the most popular titles in the selected country 
 - **Start Netflix titles directly** (LG built in, experimental, default off): the title ID comes from Wikidata; without an ID only the app opens.
 - The search covers the loaded titles only (default 300 per library, at most 1000). The lists are renewed every 12 hours.
 - Watch lists, “continue watching” and the watched state of the services are not available.
+
+<img src="docs/tmdb.svg" alt="TMDB" width="140">
 
 Titles and pictures: [TMDB](https://www.themoviedb.org) · availability: [JustWatch](https://www.justwatch.com). This product uses the TMDB API but is
 not endorsed or certified by TMDB. The TMDB key is free for non-commercial use only.
